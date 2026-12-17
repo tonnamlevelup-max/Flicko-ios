@@ -58,6 +58,7 @@ struct BottomTabBar: View {
     let onCreate: () -> Void
 
     @EnvironmentObject private var loc: Localizer
+    @EnvironmentObject private var inbox: InboxStore
 
     var body: some View {
         HStack(spacing: 0) {
@@ -65,7 +66,7 @@ struct BottomTabBar: View {
             item(.discover, icon: "magnifyingglass", selectedIcon: "magnifyingglass", title: loc.t("tab.discover"))
             CreateButton(action: onCreate)
                 .frame(maxWidth: .infinity)
-            item(.inbox, icon: "tray", selectedIcon: "tray.fill", title: loc.t("tab.inbox"))
+            item(.inbox, icon: "tray", selectedIcon: "tray.fill", title: loc.t("tab.inbox"), badge: inbox.badgeCount)
             item(.profile, icon: "person", selectedIcon: "person.fill", title: loc.t("tab.profile"))
         }
         .padding(.top, 7)
@@ -78,7 +79,7 @@ struct BottomTabBar: View {
         }
     }
 
-    private func item(_ tab: AppTab, icon: String, selectedIcon: String, title: String) -> some View {
+    private func item(_ tab: AppTab, icon: String, selectedIcon: String, title: String, badge: Int = 0) -> some View {
         let selected: Bool = selection == tab
         return Button {
             selection = tab
@@ -87,6 +88,17 @@ struct BottomTabBar: View {
                 Image(systemName: selected ? selectedIcon : icon)
                     .font(.system(size: 21, weight: selected ? .semibold : .regular))
                     .frame(height: 24)
+                    .overlay(alignment: .topTrailing) {
+                        if badge > 0 {
+                            Text(badge > 99 ? "99+" : "\(badge)")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(Color.white)
+                                .padding(.horizontal, 4)
+                                .frame(minWidth: 17, minHeight: 17)
+                                .background(Capsule().fill(Theme.brand))
+                                .offset(x: 12, y: -6)
+                        }
+                    }
                 Text(title)
                     .font(.system(size: 10, weight: selected ? .semibold : .regular))
                     .lineLimit(1)

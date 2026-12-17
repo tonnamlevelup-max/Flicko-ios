@@ -67,7 +67,7 @@
     <string name="settings_about">เกี่ยวกับ</string>
     <string name="settings_version">เวอร์ชัน</string>
     <string name="settings_phase">รุ่นทดสอบ</string>
-    <string name="settings_phaseValue">เฟส 3 · โพสต์คลิป</string>
+    <string name="settings_phaseValue">เฟส 4 · กล่องข้อความ</string>
     <string name="auth_signIn">เข้าสู่ระบบ</string>
     <string name="auth_signUp">สมัครสมาชิก</string>
     <string name="auth_signInTitle">ยินดีต้อนรับกลับ! เข้าสู่ระบบเพื่อดูต่อ</string>
@@ -168,4 +168,23 @@
     <string name="report_detailsPlaceholder">รายละเอียดเพิ่มเติม (ไม่บังคับ)</string>
     <string name="report_footer">การรายงานไม่เปิดเผยตัวตน คลิปที่ถูกรายงานหลายคนจะถูกซ่อนไว้รอตรวจ</string>
     <string name="report_submit">ส่ง</string>
+    <string name="inbox_activity">กิจกรรม</string>
+    <string name="inbox_messages">ข้อความ</string>
+    <string name="inbox_newMessage">ข้อความใหม่</string>
+    <string name="inbox_searchPeople">ค้นหาผู้ใช้</string>
+    <string name="inbox_activityEmpty_title">ยังไม่มีความเคลื่อนไหว</string>
+    <string name="inbox_activityEmpty_body">เมื่อมีคนกดถูกใจ แสดงความคิดเห็น หรือติดตามคุณ จะแสดงที่นี่</string>
+    <string name="inbox_messagesEmpty_title">ยังไม่มีข้อความ</string>
+    <string name="inbox_messagesEmpty_body">เริ่มคุยกับคนที่คุณติดตามได้เลย</string>
+    <string name="inbox_liked">ถูกใจคลิปของคุณ</string>
+    <string name="inbox_commented" formatted="true">แสดงความคิดเห็น: %1$s</string>
+    <string name="inbox_replied" formatted="true">ตอบกลับความคิดเห็นของคุณ: %1$s</string>
+    <string name="inbox_followed">เริ่มติดตามคุณ</string>
+    <string name="inbox_followBack">ติดตามกลับ</string>
+    <string name="inbox_youSaid" formatted="true">คุณ: %1$s</string>
+    <string name="inbox_videoGone">คลิปนี้ไม่มีแล้ว</string>
+    <string name="chat_start">ทักทายกันเลย 👋</string>
+    <string name="chat_placeholder">พิมพ์ข้อความ…</string>
+    <string name="chat_failed">ส่งไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่</string>
+    <string name="chat_blocked">คุณส่งข้อความหาบัญชีนี้ไม่ได้</string>
 </resources>

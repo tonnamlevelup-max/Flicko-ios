@@ -325,6 +325,34 @@ actor SupabaseAPI {
         _ = try await send("POST", path: "rest/v1/rpc/" + function, body: body)
     }
 
+    /// เรียก RPC แล้วคืนผลลัพธ์ดิบ (JSON)
+    func rpcData(_ function: String, body: Data) async throws -> Data {
+        try await send("POST", path: "rest/v1/rpc/" + function, body: body)
+    }
+
+    // MARK: - Realtime
+
+    /// token ที่ยังไม่หมดอายุ (ต่ออายุให้ถ้าใกล้หมด)
+    func accessToken() async throws -> String {
+        try await validSession().accessToken
+    }
+
+    /// wss://<project>.supabase.co/realtime/v1/websocket?apikey=...&vsn=1.0.0
+    func realtimeURL() throws -> URL {
+        guard let config = config,
+              var components = URLComponents(url: config.url, resolvingAgainstBaseURL: false) else {
+            throw APIError.notConfigured
+        }
+        components.scheme = "wss"
+        components.path = "/realtime/v1/websocket"
+        components.queryItems = [
+            URLQueryItem(name: "apikey", value: config.key),
+            URLQueryItem(name: "vsn", value: "1.0.0")
+        ]
+        guard let url = components.url else { throw APIError.notConfigured }
+        return url
+    }
+
     // MARK: - Storage
 
     /// อัปโหลดไฟล์ไปที่ bucket (โฟลเดอร์แรกต้องเป็น user id ตาม policy)

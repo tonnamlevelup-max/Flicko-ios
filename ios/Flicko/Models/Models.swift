@@ -240,3 +240,147 @@ struct HashtagStat: Identifiable, Hashable {
     let viewCount: Int
     var id: String { tag }
 }
+
+// MARK: - Inbox (เฟส 4)
+
+struct AppNotification: Identifiable, Codable, Equatable, Hashable {
+    var id: String
+    var type: String
+    var actorID: String
+    var videoID: String?
+    var commentID: String?
+    var createdAt: Date
+    var readAt: Date?
+    var actorUsername: String
+    var actorDisplayName: String
+    var actorAvatarHue: Double
+    var videoThumbnailURL: String?
+    var commentText: String?
+    var followingActor: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, type
+        case actorID = "actor_id"
+        case videoID = "video_id"
+        case commentID = "comment_id"
+        case createdAt = "created_at"
+        case readAt = "read_at"
+        case actorUsername = "actor_username"
+        case actorDisplayName = "actor_display_name"
+        case actorAvatarHue = "actor_avatar_hue"
+        case videoThumbnailURL = "video_thumbnail_url"
+        case commentText = "comment_text"
+        case followingActor = "following_actor"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        type = try c.decodeIfPresent(String.self, forKey: .type) ?? "like"
+        actorID = try c.decodeIfPresent(String.self, forKey: .actorID) ?? ""
+        videoID = try c.decodeIfPresent(String.self, forKey: .videoID)
+        commentID = try c.decodeIfPresent(String.self, forKey: .commentID)
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        readAt = try c.decodeIfPresent(Date.self, forKey: .readAt)
+        actorUsername = try c.decodeIfPresent(String.self, forKey: .actorUsername) ?? ""
+        actorDisplayName = try c.decodeIfPresent(String.self, forKey: .actorDisplayName) ?? ""
+        actorAvatarHue = try c.decodeIfPresent(Double.self, forKey: .actorAvatarHue) ?? 0.6
+        videoThumbnailURL = try c.decodeIfPresent(String.self, forKey: .videoThumbnailURL)
+        commentText = try c.decodeIfPresent(String.self, forKey: .commentText)
+        followingActor = try c.decodeIfPresent(Bool.self, forKey: .followingActor) ?? false
+    }
+
+    var actorStub: UserProfile {
+        UserProfile(id: actorID, username: actorUsername, displayName: actorDisplayName, avatarHue: actorAvatarHue, followedByMe: followingActor)
+    }
+}
+
+struct Conversation: Identifiable, Codable, Equatable, Hashable {
+    var otherID: String
+    var lastBody: String
+    var lastSenderID: String
+    var lastAt: Date
+    var otherUsername: String
+    var otherDisplayName: String
+    var otherAvatarHue: Double
+    var unreadCount: Int
+
+    var id: String { otherID }
+
+    enum CodingKeys: String, CodingKey {
+        case otherID = "other_id"
+        case lastBody = "last_body"
+        case lastSenderID = "last_sender_id"
+        case lastAt = "last_at"
+        case otherUsername = "other_username"
+        case otherDisplayName = "other_display_name"
+        case otherAvatarHue = "other_avatar_hue"
+        case unreadCount = "unread_count"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        otherID = try c.decode(String.self, forKey: .otherID)
+        lastBody = try c.decodeIfPresent(String.self, forKey: .lastBody) ?? ""
+        lastSenderID = try c.decodeIfPresent(String.self, forKey: .lastSenderID) ?? ""
+        lastAt = try c.decodeIfPresent(Date.self, forKey: .lastAt) ?? Date()
+        otherUsername = try c.decodeIfPresent(String.self, forKey: .otherUsername) ?? ""
+        otherDisplayName = try c.decodeIfPresent(String.self, forKey: .otherDisplayName) ?? ""
+        otherAvatarHue = try c.decodeIfPresent(Double.self, forKey: .otherAvatarHue) ?? 0.6
+        unreadCount = try c.decodeIfPresent(Int.self, forKey: .unreadCount) ?? 0
+    }
+
+    var otherStub: UserProfile {
+        UserProfile(id: otherID, username: otherUsername, displayName: otherDisplayName, avatarHue: otherAvatarHue)
+    }
+}
+
+struct ChatMessage: Identifiable, Codable, Equatable, Hashable {
+    var id: String
+    var senderID: String
+    var recipientID: String
+    var body: String
+    var createdAt: Date
+    var readAt: Date?
+    /// ข้อความที่กำลังส่ง (ยังไม่ถึงเซิร์ฟเวอร์)
+    var isPending: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, body
+        case senderID = "sender_id"
+        case recipientID = "recipient_id"
+        case createdAt = "created_at"
+        case readAt = "read_at"
+    }
+
+    init(id: String, senderID: String, recipientID: String, body: String, createdAt: Date, readAt: Date?, isPending: Bool) {
+        self.id = id
+        self.senderID = senderID
+        self.recipientID = recipientID
+        self.body = body
+        self.createdAt = createdAt
+        self.readAt = readAt
+        self.isPending = isPending
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        senderID = try c.decodeIfPresent(String.self, forKey: .senderID) ?? ""
+        recipientID = try c.decodeIfPresent(String.self, forKey: .recipientID) ?? ""
+        body = try c.decodeIfPresent(String.self, forKey: .body) ?? ""
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        readAt = try c.decodeIfPresent(Date.self, forKey: .readAt)
+        isPending = false
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(senderID, forKey: .senderID)
+        try c.encode(recipientID, forKey: .recipientID)
+        try c.encode(body, forKey: .body)
+        try c.encode(createdAt, forKey: .createdAt)
+        try c.encodeIfPresent(readAt, forKey: .readAt)
+    }
+}

@@ -68,7 +68,7 @@
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
     <string name="settings_phase">Build</string>
-    <string name="settings_phaseValue">Phase 3 · posting</string>
+    <string name="settings_phaseValue">Phase 4 · inbox</string>
     <string name="auth_signIn">Sign in</string>
     <string name="auth_signUp">Sign up</string>
     <string name="auth_signInTitle">Welcome back! Sign in to keep watching.</string>
@@ -169,4 +169,23 @@
     <string name="report_detailsPlaceholder">Add details (optional)</string>
     <string name="report_footer">Reports are anonymous. Videos reported by several people are hidden until reviewed.</string>
     <string name="report_submit">Submit</string>
+    <string name="inbox_activity">Activity</string>
+    <string name="inbox_messages">Messages</string>
+    <string name="inbox_newMessage">New message</string>
+    <string name="inbox_searchPeople">Search people</string>
+    <string name="inbox_activityEmpty_title">No activity yet</string>
+    <string name="inbox_activityEmpty_body">When people like or comment on your videos or follow you, you\'ll see it here.</string>
+    <string name="inbox_messagesEmpty_title">No messages yet</string>
+    <string name="inbox_messagesEmpty_body">Start a conversation with someone you follow.</string>
+    <string name="inbox_liked">liked your video.</string>
+    <string name="inbox_commented" formatted="true">commented: %1$s</string>
+    <string name="inbox_replied" formatted="true">replied to your comment: %1$s</string>
+    <string name="inbox_followed">started following you.</string>
+    <string name="inbox_followBack">Follow back</string>
+    <string name="inbox_youSaid" formatted="true">You: %1$s</string>
+    <string name="inbox_videoGone">This video is no longer available.</string>
+    <string name="chat_start">Say hi 👋</string>
+    <string name="chat_placeholder">Message…</string>
+    <string name="chat_failed">Couldn\'t send. Check your connection and try again.</string>
+    <string name="chat_blocked">You can\'t message this account.</string>
 </resources>

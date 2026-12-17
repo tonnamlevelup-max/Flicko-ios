@@ -65,7 +65,7 @@ settings.language	Language	ภาษา
 settings.about	About	เกี่ยวกับ
 settings.version	Version	เวอร์ชัน
 settings.phase	Build	รุ่นทดสอบ
-settings.phaseValue	Phase 3 · posting	เฟส 3 · โพสต์คลิป
+settings.phaseValue	Phase 4 · inbox	เฟส 4 · กล่องข้อความ
 auth.signIn	Sign in	เข้าสู่ระบบ
 auth.signUp	Sign up	สมัครสมาชิก
 auth.signInTitle	Welcome back! Sign in to keep watching.	ยินดีต้อนรับกลับ! เข้าสู่ระบบเพื่อดูต่อ
@@ -166,3 +166,22 @@ report.reason.other	Something else	อื่นๆ
 report.detailsPlaceholder	Add details (optional)	รายละเอียดเพิ่มเติม (ไม่บังคับ)
 report.footer	Reports are anonymous. Videos reported by several people are hidden until reviewed.	การรายงานไม่เปิดเผยตัวตน คลิปที่ถูกรายงานหลายคนจะถูกซ่อนไว้รอตรวจ
 report.submit	Submit	ส่ง
+inbox.activity	Activity	กิจกรรม
+inbox.messages	Messages	ข้อความ
+inbox.newMessage	New message	ข้อความใหม่
+inbox.searchPeople	Search people	ค้นหาผู้ใช้
+inbox.activityEmpty.title	No activity yet	ยังไม่มีความเคลื่อนไหว
+inbox.activityEmpty.body	When people like or comment on your videos or follow you, you'll see it here.	เมื่อมีคนกดถูกใจ แสดงความคิดเห็น หรือติดตามคุณ จะแสดงที่นี่
+inbox.messagesEmpty.title	No messages yet	ยังไม่มีข้อความ
+inbox.messagesEmpty.body	Start a conversation with someone you follow.	เริ่มคุยกับคนที่คุณติดตามได้เลย
+inbox.liked	liked your video.	ถูกใจคลิปของคุณ
+inbox.commented	commented: %@	แสดงความคิดเห็น: %@
+inbox.replied	replied to your comment: %@	ตอบกลับความคิดเห็นของคุณ: %@
+inbox.followed	started following you.	เริ่มติดตามคุณ
+inbox.followBack	Follow back	ติดตามกลับ
+inbox.youSaid	You: %@	คุณ: %@
+inbox.videoGone	This video is no longer available.	คลิปนี้ไม่มีแล้ว
+chat.start	Say hi 👋	ทักทายกันเลย 👋
+chat.placeholder	Message…	พิมพ์ข้อความ…
+chat.failed	Couldn't send. Check your connection and try again.	ส่งไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่
+chat.blocked	You can't message this account.	คุณส่งข้อความหาบัญชีนี้ไม่ได้

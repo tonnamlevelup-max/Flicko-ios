@@ -4,6 +4,7 @@ import SwiftUI
 struct AuthGateView: View {
     @EnvironmentObject private var auth: AuthService
     @EnvironmentObject private var store: AppStore
+    @EnvironmentObject private var inbox: InboxStore
     @EnvironmentObject private var loc: Localizer
 
     var body: some View {
@@ -13,6 +14,11 @@ struct AuthGateView: View {
             }
             .onOpenURL { url in
                 Task { await auth.handle(url: url) }
+            }
+            .onChange(of: auth.phase) { _, phase in
+                if phase != .signedIn {
+                    inbox.stop()
+                }
             }
             .overlay(alignment: .top) {
                 ToastView()
@@ -37,6 +43,7 @@ struct AuthGateView: View {
                 .task(id: auth.me?.id) {
                     if let me = auth.me {
                         store.start(me: me)
+                        inbox.start(myID: me.id)
                     }
                 }
         }

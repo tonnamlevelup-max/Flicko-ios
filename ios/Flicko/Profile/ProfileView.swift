@@ -13,6 +13,7 @@ struct ProfileView: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var loc: Localizer
     @EnvironmentObject private var auth: AuthService
+    @EnvironmentObject private var inbox: InboxStore
 
     @State private var tab: ProfileTab = .videos
     @State private var feedLaunch: FeedLaunch? = nil
@@ -20,6 +21,7 @@ struct ProfileView: View {
     @State private var showSettings: Bool = false
     @State private var reportTarget: ReportTarget? = nil
     @State private var confirmBlock: Bool = false
+    @State private var showChat: Bool = false
 
     private var isMe: Bool { userID == store.myID }
 
@@ -101,6 +103,18 @@ struct ProfileView: View {
                 .flickoEnvironment(store: store, localizer: loc)
                 .environmentObject(auth)
         }
+        .sheet(isPresented: $showChat) {
+            NavigationStack {
+                ChatView(otherID: userID)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(loc.t("common.close")) { showChat = false }
+                        }
+                    }
+            }
+            .flickoEnvironment(store: store, localizer: loc)
+            .environmentObject(inbox)
+        }
         .sheet(item: $reportTarget) { target in
             ReportSheet(target: target, onDone: {})
                 .flickoEnvironment(store: store, localizer: loc)
@@ -153,12 +167,13 @@ struct ProfileView: View {
             HStack(spacing: 8) {
                 followButton
                 Button {
+                    showChat = true
                 } label: {
                     SecondaryButtonLabel(title: loc.t("profile.message"))
                 }
                 .buttonStyle(.plain)
-                .disabled(true)
-                .opacity(0.5)
+                .disabled(store.isBlocked(userID))
+                .opacity(store.isBlocked(userID) ? 0.5 : 1)
             }
         }
     }

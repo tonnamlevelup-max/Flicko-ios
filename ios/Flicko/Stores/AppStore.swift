@@ -173,6 +173,13 @@ final class AppStore: ObservableObject {
         users[id]
     }
 
+    /// เก็บโปรไฟล์ย่อไว้ถ้ายังไม่เคยโหลด (เช่น คนที่ส่งข้อความมา)
+    func rememberUser(_ profile: UserProfile) {
+        if users[profile.id] == nil {
+            users[profile.id] = profile
+        }
+    }
+
     var suggestedCreators: [UserProfile] {
         suggestedIDs.compactMap { users[$0] }
     }
@@ -269,6 +276,15 @@ final class AppStore: ObservableObject {
 
     func video(_ id: String) -> Video? {
         videosByID[id]
+    }
+
+    /// โหลดคลิปเดียว (ใช้ตอนกดจากการแจ้งเตือน)
+    func fetchVideo(_ id: String) async -> Video? {
+        if let cached = videosByID[id] { return cached }
+        guard let rows: [Video] = try? await api.select("video_feed", [AppStore.feedSelect, Q.eq("id", id)]),
+              let first = rows.first else { return nil }
+        ingest([first])
+        return first
     }
 
     func isLiked(_ videoID: String) -> Bool {

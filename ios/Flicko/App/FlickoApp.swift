@@ -6,6 +6,7 @@ struct FlickoApp: App {
     @StateObject private var store = AppStore()
     @StateObject private var localizer = Localizer()
     @StateObject private var auth = AuthService()
+    @StateObject private var inbox = InboxStore()
 
     init() {
         AudioSessionConfigurator.configure()
@@ -16,6 +17,7 @@ struct FlickoApp: App {
             AuthGateView()
                 .environmentObject(auth)
                 .environmentObject(store)
+                .environmentObject(inbox)
                 .environmentObject(localizer)
                 .environment(\.locale, localizer.locale)
                 .preferredColorScheme(.dark)
