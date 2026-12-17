@@ -19,6 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -47,9 +50,12 @@ fun EditProfileScreen(onClose: () -> Unit) {
     var username by rememberSaveable { mutableStateOf(me.username) }
     var bio by rememberSaveable { mutableStateOf(me.bio) }
     var hue by rememberSaveable { mutableStateOf(me.avatarHue) }
+    var isSaving by remember { mutableStateOf(false) }
+    var errorRes by remember { mutableStateOf<Int?>(null) }
+    val scope = rememberCoroutineScope()
 
     val usernameValid = username.length in 2..24 && username.all { it in USERNAME_CHARS }
-    val canSave = usernameValid && displayName.isNotBlank()
+    val canSave = usernameValid && displayName.isNotBlank() && !isSaving
 
     Column(
         modifier = Modifier
@@ -65,8 +71,13 @@ fun EditProfileScreen(onClose: () -> Unit) {
                 TextButton(
                     enabled = canSave,
                     onClick = {
-                        store.updateProfile(displayName.trim(), username, bio.trim(), hue)
-                        onClose()
+                        isSaving = true
+                        errorRes = null
+                        scope.launch {
+                            val failure = store.updateProfile(displayName.trim(), username, bio.trim(), hue)
+                            isSaving = false
+                            if (failure == null) onClose() else errorRes = failure
+                        }
                     },
                 ) {
                     Text(
@@ -90,6 +101,9 @@ fun EditProfileScreen(onClose: () -> Unit) {
                 size = 88.dp,
                 modifier = Modifier.clickable { hue = (hue + 0.13f) % 1f },
             )
+            errorRes?.let { res ->
+                Text(text = stringResource(res), color = FlickoColors.Brand, fontSize = 14.sp)
+            }
             Text(
                 text = stringResource(R.string.edit_changeColor),
                 color = FlickoColors.TextSecondary,

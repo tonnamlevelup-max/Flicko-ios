@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,9 +67,17 @@ fun ProfileScreen(
     onSettings: () -> Unit,
 ) {
     val store = LocalAppStore.current
-    val isMe = userId == AppStore.ME_ID
+    val isMe = userId == store.myId
     val profile = store.user(userId)
     var tab by rememberSaveable { mutableStateOf(ProfileTab.Videos) }
+
+    LaunchedEffect(userId) {
+        store.loadProfile(userId)
+        if (isMe) store.loadLikedAndSaved()
+    }
+    LaunchedEffect(tab) {
+        if (isMe && tab != ProfileTab.Videos) store.loadLikedAndSaved()
+    }
 
     val gridVideos: List<Video> = when (tab) {
         ProfileTab.Videos -> store.videosOf(userId)
@@ -82,7 +91,7 @@ fun ProfileScreen(
             .background(Color.Black),
     ) {
         SimpleTopBar(
-            title = profile?.displayName ?: "",
+            title = profile?.shownName ?: "",
             onBack = onBack,
             backDescription = stringResource(R.string.common_back),
             actions = {

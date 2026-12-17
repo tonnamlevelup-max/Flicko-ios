@@ -9,7 +9,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.flicko.app.data.LocalAppStore
+import com.flicko.app.data.LocalAuth
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
@@ -54,6 +62,31 @@ object LanguageManager {
 @Composable
 fun SettingsScreen(onClose: () -> Unit) {
     val selected = LanguageManager.current()
+    val auth = LocalAuth.current
+    val store = LocalAppStore.current
+    var confirmSignOut by remember { mutableStateOf(false) }
+
+    if (confirmSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text(stringResource(R.string.settings_signOutConfirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSignOut = false
+                    store.reset()
+                    auth.signOut()
+                }) {
+                    Text(stringResource(R.string.settings_signOut), color = FlickoColors.Brand)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSignOut = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
+            containerColor = FlickoColors.SurfaceRaised,
+        )
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -81,6 +114,20 @@ fun SettingsScreen(onClose: () -> Unit) {
                 Text(text = language.nativeName, color = Color.White, fontSize = 16.sp)
             }
         }
+        HorizontalDivider(color = FlickoColors.Divider, modifier = Modifier.padding(top = 8.dp))
+        SectionHeader(stringResource(R.string.settings_account))
+        InfoRow(stringResource(R.string.settings_email), auth.email ?: "-")
+        InfoRow(stringResource(R.string.settings_server), auth.serverHost)
+        Text(
+            text = stringResource(R.string.settings_signOut),
+            color = FlickoColors.Brand,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { confirmSignOut = true }
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+        )
         HorizontalDivider(color = FlickoColors.Divider, modifier = Modifier.padding(top = 8.dp))
         SectionHeader(stringResource(R.string.settings_about))
         InfoRow(stringResource(R.string.settings_version), "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")

@@ -82,7 +82,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.flicko.app.R
 import com.flicko.app.comments.CommentsSheet
 import com.flicko.app.data.LocalAppStore
-import com.flicko.app.data.Sound
 import com.flicko.app.data.Video
 import com.flicko.app.ui.Avatar
 import com.flicko.app.ui.CountFormatter
@@ -292,7 +291,7 @@ private fun VideoInfo(video: Video, onOpenProfile: ((String) -> Unit)?, modifier
                 modifier = Modifier.size(15.dp),
             )
             Text(
-                text = store.sound(video.soundId)?.displayTitle ?: "",
+                text = video.soundDisplayTitle,
                 color = Color.White,
                 fontSize = 14.sp,
                 maxLines = 1,
@@ -332,7 +331,7 @@ private fun ActionColumn(
     val context = LocalContext.current
     val liked = store.isLiked(video.id)
     val saved = store.isSaved(video.id)
-    val showFollow = video.authorId != com.flicko.app.data.AppStore.ME_ID && !store.isFollowing(video.authorId)
+    val showFollow = video.authorId != store.myId && !store.isFollowing(video.authorId)
     val shareText = stringResource(
         R.string.share_text,
         store.user(video.authorId)?.username ?: "",
@@ -415,7 +414,7 @@ private fun ActionColumn(
                 context.startActivity(Intent.createChooser(send, shareTitle))
             },
         )
-        SpinningDisc(sound = store.sound(video.soundId), isSpinning = isPlaying)
+        SpinningDisc(hue = video.soundHue, isSpinning = isPlaying)
     }
 }
 
@@ -469,7 +468,7 @@ private fun ActionButton(
 
 /** แผ่นเสียงหมุนขณะคลิปเล่น */
 @Composable
-private fun SpinningDisc(sound: Sound?, isSpinning: Boolean) {
+private fun SpinningDisc(hue: Float, isSpinning: Boolean) {
     val rotation = remember { Animatable(0f) }
     LaunchedEffect(isSpinning) {
         if (isSpinning) {
@@ -479,7 +478,6 @@ private fun SpinningDisc(sound: Sound?, isSpinning: Boolean) {
             }
         }
     }
-    val hue = sound?.coverHue ?: 0.1f
     val cover = Brush.linearGradient(
         listOf(Color.hsv(hue * 360f, 0.7f, 0.95f), Color.hsv(((hue + 0.15f) % 1f) * 360f, 0.8f, 0.7f)),
     )

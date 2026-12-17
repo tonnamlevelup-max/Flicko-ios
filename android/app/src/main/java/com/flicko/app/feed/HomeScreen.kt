@@ -28,6 +28,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -60,6 +65,7 @@ fun HomeScreen(
 ) {
     val store = LocalAppStore.current
     var feed by rememberSaveable { mutableStateOf(FeedKind.ForYou) }
+    val scope = rememberCoroutineScope()
 
     val forYou = store.forYouVideos
     val following = store.followingVideos
@@ -72,12 +78,20 @@ fun HomeScreen(
             .background(Color.Black),
     ) {
         when (feed) {
-            FeedKind.ForYou -> FeedPager(
-                videos = forYou,
-                pagerState = forYouPager,
-                isActive = isActive,
-                onOpenProfile = onOpenProfile,
-            )
+            FeedKind.ForYou -> if (forYou.isEmpty()) {
+                FeedStatus(
+                    isLoading = store.isLoadingFeed,
+                    errorRes = store.feedErrorRes,
+                    onRetry = { scope.launch { store.refreshFeeds() } },
+                )
+            } else {
+                FeedPager(
+                    videos = forYou,
+                    pagerState = forYouPager,
+                    isActive = isActive,
+                    onOpenProfile = onOpenProfile,
+                )
+            }
             FeedKind.Following -> if (following.isEmpty()) {
                 FollowingEmpty(onGoForYou = { feed = FeedKind.ForYou })
             } else {
@@ -196,6 +210,44 @@ private fun FollowingEmpty(onGoForYou: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = FlickoColors.Brand, contentColor = Color.White),
         ) {
             Text(stringResource(R.string.feed_followingEmpty_action), fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** ฟีดว่าง: กำลังโหลด / โหลดไม่ได้ / ยังไม่มีคลิป */
+@Composable
+private fun FeedStatus(isLoading: Boolean, errorRes: Int?, onRetry: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+    ) {
+        if (isLoading) {
+            CircularProgressIndicator(color = FlickoColors.Brand)
+        } else {
+            Icon(
+                imageVector = if (errorRes == null) Icons.Filled.PlayCircle else Icons.Filled.WifiOff,
+                contentDescription = null,
+                tint = FlickoColors.Brand,
+                modifier = Modifier.size(48.dp),
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = stringResource(errorRes ?: R.string.feed_empty),
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(
+                onClick = onRetry,
+                colors = ButtonDefaults.buttonColors(containerColor = FlickoColors.Brand, contentColor = Color.White),
+            ) {
+                Text(stringResource(R.string.common_retry), fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }

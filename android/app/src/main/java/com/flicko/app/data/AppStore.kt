@@ -1,147 +1,400 @@
 package com.flicko.app.data
 
 import android.app.Application
-import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.flicko.app.R
+import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
-import java.util.UUID
 
 val LocalAppStore = staticCompositionLocalOf<AppStore> { error("AppStore not provided") }
 
 /**
- * แหล่งข้อมูลกลางของแอป เฟส 1 ใช้ MockData + เก็บสถานะใน SharedPreferences
- * เฟส 2 จะเปลี่ยนให้โหลด/บันทึกผ่าน Supabase โดยหน้าจอไม่ต้องแก้มาก
+ * แหล่งข้อมูลกลางของแอป (เฟส 2: ดึง/บันทึกผ่าน Supabase)
+ * ปุ่มต่างๆ อัปเดตหน้าจอทันที (optimistic) แล้วค่อยส่งไปเซิร์ฟเวอร์ ถ้าพังจะย้อนกลับ
  */
 class AppStore(application: Application) : AndroidViewModel(application) {
-    private val prefs = application.getSharedPreferences("flicko", Context.MODE_PRIVATE)
+    private var api: SupabaseApi? = null
 
-    val videos: List<Video> = MockData.videos
-    private val usersById: Map<String, UserProfile> = MockData.users.associateBy { it.id }
-    private val soundsById: Map<String, Sound> = MockData.sounds.associateBy { it.id }
-    private val seedComments: List<Comment> = MockData.comments
-
-    var state: LocalState by mutableStateOf(loadState() ?: MockData.initialState)
+    var myId: String by mutableStateOf("")
         private set
+    private val users = mutableStateMapOf<String, UserProfile>()
+    private val videosById = mutableStateMapOf<String, Video>()
+    private var forYouIds: List<String> by mutableStateOf(emptyList())
+    private var followingFeedIds: List<String> by mutableStateOf(emptyList())
+    private var popularIds: List<String> by mutableStateOf(emptyList())
+    private var suggestedIds: List<String> by mutableStateOf(emptyList())
+    private val profileVideoIds = mutableStateMapOf<String, List<String>>()
+    private var likedIds: List<String> by mutableStateOf(emptyList())
+    private var savedIds: List<String> by mutableStateOf(emptyList())
+    private val commentsByVideo = mutableStateMapOf<String, List<Comment>>()
 
-    // ---------- Users ----------
+    var isLoadingFeed: Boolean by mutableStateOf(false)
+        private set
+    @get:StringRes
+    var feedErrorRes: Int? by mutableStateOf(null)
+        private set
+    @get:StringRes
+    var toastRes: Int? by mutableStateOf(null)
 
-    val me: UserProfile get() = state.me
+    private val likeOverride = mutableStateMapOf<String, Boolean>()
+    private val saveOverride = mutableStateMapOf<String, Boolean>()
+    private val followOverride = mutableStateMapOf<String, Boolean>()
+    private val commentLikeOverride = mutableStateMapOf<String, Boolean>()
 
-    val allCreators: List<UserProfile> get() = MockData.users
+    // ---------- Session ----------
 
-    fun user(id: String): UserProfile? = if (id == ME_ID) state.me else usersById[id]
+    fun start(api: SupabaseApi, me: UserProfile) {
+        if (myId == me.id) {
+            users[me.id] = me
+            return
+        }
+        reset()
+        this.api = api
+        myId = me.id
+        users[me.id] = me
+        viewModelScope.launch { refreshAll() }
+    }
 
-    fun isFollowing(userId: String): Boolean = userId in state.followingIds
+    fun reset() {
+        myId = ""
+        users.clear()
+        videosById.clear()
+        forYouIds = emptyList()
+        followingFeedIds = emptyList()
+        popularIds = emptyList()
+        suggestedIds = emptyList()
+        profileVideoIds.clear()
+        likedIds = emptyList()
+        savedIds = emptyList()
+        commentsByVideo.clear()
+        likeOverride.clear()
+        saveOverride.clear()
+        followOverride.clear()
+        commentLikeOverride.clear()
+    }
 
-    fun toggleFollow(userId: String) {
-        if (userId == ME_ID) return
-        update {
-            val next = if (userId in it.followingIds) it.followingIds - userId else it.followingIds + userId
-            it.copy(followingIds = next)
+    val me: UserProfile get() = users[myId] ?: UserProfile(id = myId, username = "", displayName = "")
+
+    suspend fun refreshAll() {
+        refreshFeeds()
+        loadSuggested()
+    }
+
+    // ---------- Loading ----------
+
+    private fun requireApi(): SupabaseApi = api ?: throw ApiException.NotConfigured()
+
+    private fun videos(array: JSONArray): List<Video> =
+        (0 until array.length()).mapNotNull { index -> runCatching { Video.fromJson(array.getJSONObject(index)) }.getOrNull() }
+
+    private fun profiles(array: JSONArray): List<UserProfile> =
+        (0 until array.length()).mapNotNull { index -> runCatching { UserProfile.fromJson(array.getJSONObject(index)) }.getOrNull() }
+
+    private fun comments(array: JSONArray): List<Comment> =
+        (0 until array.length()).mapNotNull { index -> runCatching { Comment.fromJson(array.getJSONObject(index)) }.getOrNull() }
+
+    suspend fun refreshFeeds() {
+        isLoadingFeed = true
+        feedErrorRes = null
+        try {
+            val client = requireApi()
+            val latest = videos(client.select("video_feed", listOf("select" to "*", "order" to "created_at.desc", "limit" to "50")))
+            val following = videos(
+                client.select(
+                    "video_feed",
+                    listOf("select" to "*", "following_author" to "is.true", "order" to "created_at.desc", "limit" to "50"),
+                ),
+            )
+            val popular = videos(client.select("video_feed", listOf("select" to "*", "order" to "view_count.desc", "limit" to "9")))
+            ingest(latest + following + popular)
+            forYouIds = latest.map { it.id }
+            followingFeedIds = following.map { it.id }
+            popularIds = popular.map { it.id }
+            likeOverride.clear()
+            saveOverride.clear()
+        } catch (e: Exception) {
+            feedErrorRes = AuthService.errorResFor(e)
+        } finally {
+            isLoadingFeed = false
         }
     }
 
-    fun followerCount(userId: String): Int {
-        val profile = user(userId) ?: return 0
-        return profile.followerCount + if (isFollowing(userId)) 1 else 0
+    suspend fun loadSuggested() {
+        try {
+            val rows = profiles(
+                requireApi().select(
+                    "profile_stats",
+                    listOf(
+                        "select" to "*", "id" to "neq.$myId", "onboarded" to "is.true",
+                        "order" to "follower_count.desc", "limit" to "20",
+                    ),
+                ),
+            )
+            rows.forEach { users[it.id] = it }
+            suggestedIds = rows.map { it.id }
+        } catch (e: Exception) {
+            // ไม่สำคัญ หน้าค้นหาจะว่างไปก่อน
+        }
     }
 
-    fun followingCount(userId: String): Int =
-        if (userId == ME_ID) state.followingIds.size else user(userId)?.followingCount ?: 0
+    suspend fun loadProfile(userId: String) {
+        try {
+            val client = requireApi()
+            profiles(client.select("profile_stats", listOf("select" to "*", Q.eq("id", userId)))).firstOrNull()?.let {
+                users[userId] = it
+                followOverride.remove(userId)
+            }
+            val list = videos(
+                client.select("video_feed", listOf("select" to "*", Q.eq("author_id", userId), "order" to "created_at.desc")),
+            )
+            ingest(list)
+            profileVideoIds[userId] = list.map { it.id }
+        } catch (e: Exception) {
+            toastRes = AuthService.errorResFor(e)
+        }
+    }
 
-    fun totalLikes(userId: String): Int =
-        if (userId == ME_ID) videosOf(userId).sumOf { likeCount(it) } else user(userId)?.likeCount ?: 0
+    suspend fun loadLikedAndSaved() {
+        try {
+            val client = requireApi()
+            val liked = videos(client.select("video_feed", listOf("select" to "*", "liked_by_me" to "is.true", "order" to "created_at.desc")))
+            val saved = videos(client.select("video_feed", listOf("select" to "*", "saved_by_me" to "is.true", "order" to "created_at.desc")))
+            ingest(liked + saved)
+            likedIds = liked.map { it.id }
+            savedIds = saved.map { it.id }
+        } catch (e: Exception) {
+            // แสดงเท่าที่มี
+        }
+    }
 
-    fun updateProfile(displayName: String, username: String, bio: String, avatarHue: Float) {
-        update {
-            it.copy(me = it.me.copy(displayName = displayName, username = username, bio = bio, avatarHue = avatarHue))
+    private fun ingest(list: List<Video>) {
+        list.forEach { video ->
+            videosById[video.id] = video
+            if (!users.containsKey(video.authorId)) users[video.authorId] = video.authorStub
+        }
+    }
+
+    // ---------- Users ----------
+
+    fun user(id: String): UserProfile? = users[id]
+
+    val suggestedCreators: List<UserProfile> get() = suggestedIds.mapNotNull { users[it] }
+
+    fun isFollowing(userId: String): Boolean = followOverride[userId] ?: users[userId]?.followedByMe ?: false
+
+    fun followerCount(userId: String): Int {
+        val profile = users[userId] ?: return 0
+        val server = if (profile.followedByMe) 1 else 0
+        val local = if (isFollowing(userId)) 1 else 0
+        return maxOf(0, profile.followerCount - server + local)
+    }
+
+    fun followingCount(userId: String): Int {
+        val profile = users[userId] ?: return 0
+        if (userId != myId) return profile.followingCount
+        var delta = 0
+        followOverride.forEach { (id, value) ->
+            val server = users[id]?.followedByMe ?: false
+            if (value != server) delta += if (value) 1 else -1
+        }
+        return maxOf(0, profile.followingCount + delta)
+    }
+
+    fun totalLikes(userId: String): Int = users[userId]?.likeCount ?: 0
+
+    fun toggleFollow(userId: String) {
+        if (userId == myId || userId.isEmpty()) return
+        val newValue = !isFollowing(userId)
+        followOverride[userId] = newValue
+        viewModelScope.launch {
+            try {
+                val client = requireApi()
+                if (newValue) {
+                    client.insert("follows", JSONObject().put("followee_id", userId))
+                } else {
+                    client.delete("follows", listOf(Q.eq("follower_id", myId), Q.eq("followee_id", userId)))
+                }
+            } catch (e: Exception) {
+                followOverride[userId] = !newValue
+                toastRes = R.string.error_actionFailed
+            }
+        }
+    }
+
+    /** คืน null ถ้าสำเร็จ ไม่งั้นคืนข้อความผิดพลาด */
+    @StringRes
+    suspend fun updateProfile(displayName: String, username: String, bio: String, avatarHue: Float): Int? {
+        return try {
+            requireApi().rpc(
+                "update_my_profile",
+                JSONObject().apply {
+                    put("p_display_name", displayName)
+                    put("p_username", username.lowercase())
+                    put("p_bio", bio)
+                    put("p_avatar_hue", avatarHue.toDouble())
+                },
+            )
+            users[myId] = me.copy(displayName = displayName, username = username.lowercase(), bio = bio, avatarHue = avatarHue)
+            null
+        } catch (e: Exception) {
+            AuthService.errorResFor(e)
         }
     }
 
     // ---------- Videos ----------
 
-    val forYouVideos: List<Video> get() = videos
+    val forYouVideos: List<Video> get() = forYouIds.mapNotNull { videosById[it] }
 
-    val followingVideos: List<Video> get() = videos.filter { it.authorId in state.followingIds }
+    val followingVideos: List<Video>
+        get() = followingFeedIds.mapNotNull { videosById[it] }.filter { isFollowing(it.authorId) }
 
-    fun videosOf(userId: String): List<Video> = videos.filter { it.authorId == userId }
+    val popularVideos: List<Video> get() = popularIds.mapNotNull { videosById[it] }
 
-    val likedVideos: List<Video> get() = videos.filter { it.id in state.likedVideoIds }
+    val likedVideos: List<Video> get() = likedIds.mapNotNull { videosById[it] }
 
-    val savedVideos: List<Video> get() = videos.filter { it.id in state.savedVideoIds }
+    val savedVideos: List<Video> get() = savedIds.mapNotNull { videosById[it] }
 
-    val popularVideos: List<Video> get() = videos.sortedByDescending { it.viewCount }.take(9)
+    fun videosOf(userId: String): List<Video> = profileVideoIds[userId].orEmpty().mapNotNull { videosById[it] }
 
-    fun sound(id: String): Sound? = soundsById[id]
+    fun isLiked(videoId: String): Boolean = likeOverride[videoId] ?: videosById[videoId]?.likedByMe ?: false
 
-    fun isLiked(videoId: String): Boolean = videoId in state.likedVideoIds
-
-    fun likeCount(video: Video): Int = video.likeCount + if (isLiked(video.id)) 1 else 0
+    fun likeCount(video: Video): Int {
+        val server = if (video.likedByMe) 1 else 0
+        val local = if (isLiked(video.id)) 1 else 0
+        return maxOf(0, video.likeCount - server + local)
+    }
 
     fun toggleLike(videoId: String) = setLiked(videoId, !isLiked(videoId))
 
     fun setLiked(videoId: String, liked: Boolean) {
-        update {
-            it.copy(likedVideoIds = if (liked) it.likedVideoIds + videoId else it.likedVideoIds - videoId)
+        if (isLiked(videoId) == liked) return
+        likeOverride[videoId] = liked
+        viewModelScope.launch {
+            try {
+                val client = requireApi()
+                if (liked) {
+                    client.insert("likes", JSONObject().put("video_id", videoId))
+                } else {
+                    client.delete("likes", listOf(Q.eq("user_id", myId), Q.eq("video_id", videoId)))
+                }
+            } catch (e: Exception) {
+                likeOverride[videoId] = !liked
+                toastRes = R.string.error_actionFailed
+            }
         }
     }
 
-    fun isSaved(videoId: String): Boolean = videoId in state.savedVideoIds
+    fun isSaved(videoId: String): Boolean = saveOverride[videoId] ?: videosById[videoId]?.savedByMe ?: false
 
-    fun saveCount(video: Video): Int = video.saveCount + if (isSaved(video.id)) 1 else 0
+    fun saveCount(video: Video): Int {
+        val server = if (video.savedByMe) 1 else 0
+        val local = if (isSaved(video.id)) 1 else 0
+        return maxOf(0, video.saveCount - server + local)
+    }
 
     fun toggleSave(videoId: String) {
-        update {
-            val next = if (videoId in it.savedVideoIds) it.savedVideoIds - videoId else it.savedVideoIds + videoId
-            it.copy(savedVideoIds = next)
+        val saved = !isSaved(videoId)
+        saveOverride[videoId] = saved
+        viewModelScope.launch {
+            try {
+                val client = requireApi()
+                if (saved) {
+                    client.insert("saves", JSONObject().put("video_id", videoId))
+                } else {
+                    client.delete("saves", listOf(Q.eq("user_id", myId), Q.eq("video_id", videoId)))
+                }
+            } catch (e: Exception) {
+                saveOverride[videoId] = !saved
+                toastRes = R.string.error_actionFailed
+            }
         }
     }
 
     // ---------- Comments ----------
 
-    private fun allComments(videoId: String): List<Comment> =
-        seedComments.filter { it.videoId == videoId } + state.myComments.filter { it.videoId == videoId }
+    suspend fun loadComments(videoId: String) {
+        try {
+            val rows = comments(
+                requireApi().select("comment_feed", listOf("select" to "*", Q.eq("video_id", videoId), "order" to "created_at.asc")),
+            )
+            rows.forEach { row ->
+                if (!users.containsKey(row.authorId)) users[row.authorId] = row.authorStub
+                commentLikeOverride.remove(row.id)
+            }
+            commentsByVideo[videoId] = rows
+            videosById[videoId]?.let { videosById[videoId] = it.copy(commentCount = rows.size) }
+        } catch (e: Exception) {
+            toastRes = AuthService.errorResFor(e)
+        }
+    }
 
-    fun commentCount(videoId: String): Int = allComments(videoId).size
+    fun commentCount(videoId: String): Int =
+        commentsByVideo[videoId]?.size ?: videosById[videoId]?.commentCount ?: 0
 
     /** คอมเมนต์หลัก: ของฉัน (ใหม่สุดก่อน) แล้วตามด้วยยอดไลก์ */
     fun topLevelComments(videoId: String): List<Comment> {
-        val top = allComments(videoId).filter { it.parentId == null }
-        val mine = top.filter { it.authorId == ME_ID }.sortedByDescending { it.createdAtMillis }
-        val others = top.filter { it.authorId != ME_ID }.sortedByDescending { commentLikeCount(it) }
+        val top = commentsByVideo[videoId].orEmpty().filter { it.parentId == null }
+        val mine = top.filter { it.authorId == myId }.sortedByDescending { it.createdAtMillis }
+        val others = top.filter { it.authorId != myId }.sortedByDescending { commentLikeCount(it) }
         return mine + others
     }
 
     fun replies(commentId: String, videoId: String): List<Comment> =
-        allComments(videoId).filter { it.parentId == commentId }.sortedBy { it.createdAtMillis }
+        commentsByVideo[videoId].orEmpty().filter { it.parentId == commentId }.sortedBy { it.createdAtMillis }
 
-    fun addComment(videoId: String, text: String, parentId: String?) {
+    suspend fun addComment(videoId: String, text: String, parentId: String?): Boolean {
         val trimmed = text.trim()
-        if (trimmed.isEmpty()) return
-        val comment = Comment(
-            id = "my_" + UUID.randomUUID().toString(),
-            videoId = videoId,
-            authorId = ME_ID,
-            text = trimmed,
-            likeCount = 0,
-            createdAtMillis = System.currentTimeMillis(),
-            parentId = parentId,
-        )
-        update { it.copy(myComments = it.myComments + comment) }
+        if (trimmed.isEmpty()) return false
+        return try {
+            val body = JSONObject().apply {
+                put("video_id", videoId)
+                put("text", trimmed.take(500))
+                parentId?.let { put("parent_id", it) }
+            }
+            requireApi().insert("comments", body)
+            loadComments(videoId)
+            true
+        } catch (e: Exception) {
+            toastRes = R.string.error_actionFailed
+            false
+        }
     }
 
-    fun isCommentLiked(commentId: String): Boolean = commentId in state.likedCommentIds
+    private fun findComment(commentId: String): Comment? =
+        commentsByVideo.values.asSequence().flatten().firstOrNull { it.id == commentId }
 
-    fun commentLikeCount(comment: Comment): Int = comment.likeCount + if (isCommentLiked(comment.id)) 1 else 0
+    fun isCommentLiked(commentId: String): Boolean =
+        commentLikeOverride[commentId] ?: findComment(commentId)?.likedByMe ?: false
+
+    fun commentLikeCount(comment: Comment): Int {
+        val server = if (comment.likedByMe) 1 else 0
+        val local = if (isCommentLiked(comment.id)) 1 else 0
+        return maxOf(0, comment.likeCount - server + local)
+    }
 
     fun toggleCommentLike(commentId: String) {
-        update {
-            val next = if (commentId in it.likedCommentIds) it.likedCommentIds - commentId else it.likedCommentIds + commentId
-            it.copy(likedCommentIds = next)
+        val liked = !isCommentLiked(commentId)
+        commentLikeOverride[commentId] = liked
+        viewModelScope.launch {
+            try {
+                val client = requireApi()
+                if (liked) {
+                    client.insert("comment_likes", JSONObject().put("comment_id", commentId))
+                } else {
+                    client.delete("comment_likes", listOf(Q.eq("user_id", myId), Q.eq("comment_id", commentId)))
+                }
+            } catch (e: Exception) {
+                commentLikeOverride[commentId] = !liked
+                toastRes = R.string.error_actionFailed
+            }
         }
     }
 
@@ -150,7 +403,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
     fun hashtagStats(): List<HashtagStat> {
         val counts = mutableMapOf<String, Int>()
         val views = mutableMapOf<String, Int>()
-        for (video in videos) {
+        for (video in videosById.values) {
             for (tag in hashtags(video.caption)) {
                 counts[tag] = (counts[tag] ?: 0) + 1
                 views[tag] = (views[tag] ?: 0) + video.viewCount
@@ -160,50 +413,43 @@ class AppStore(application: Application) : AndroidViewModel(application) {
             .sortedWith(compareByDescending<HashtagStat> { it.viewCount }.thenBy { it.tag })
     }
 
-    fun searchUsers(query: String): List<UserProfile> {
-        val q = normalized(query)
-        if (q.isEmpty()) return emptyList()
-        return allCreators.filter { it.username.lowercase().contains(q) || it.displayName.lowercase().contains(q) }
-    }
-
-    fun searchHashtags(query: String): List<HashtagStat> {
-        val q = normalized(query)
-        if (q.isEmpty()) return emptyList()
-        return hashtagStats().filter { it.tag.contains(q) }
-    }
-
-    fun searchVideos(query: String): List<Video> {
-        val q = normalized(query)
-        if (q.isEmpty()) return emptyList()
-        return videos.filter { it.caption.lowercase().contains(q) }
-    }
-
-    // ---------- Persistence ----------
-
-    private fun update(transform: (LocalState) -> LocalState) {
-        state = transform(state)
-        prefs.edit().putString(STATE_KEY, state.toJson().toString()).apply()
-    }
-
-    private fun loadState(): LocalState? {
-        val raw = prefs.getString(STATE_KEY, null) ?: return null
-        return try {
-            LocalState.fromJson(JSONObject(raw))
+    suspend fun search(query: String): SearchResults {
+        val safe = Q.sanitize(query.trim().lowercase().trimStart('#', '@'))
+        if (safe.isEmpty()) return SearchResults()
+        var foundUsers: List<UserProfile> = emptyList()
+        var foundVideos: List<Video> = emptyList()
+        try {
+            val client = requireApi()
+            foundUsers = profiles(
+                client.select(
+                    "profile_stats",
+                    listOf(
+                        "select" to "*",
+                        "or" to "(username.ilike.*$safe*,display_name.ilike.*$safe*)",
+                        "onboarded" to "is.true",
+                        "limit" to "20",
+                    ),
+                ),
+            )
+            foundUsers.forEach { users[it.id] = it }
+            foundVideos = videos(
+                client.select(
+                    "video_feed",
+                    listOf("select" to "*", "caption" to "ilike.*$safe*", "order" to "view_count.desc", "limit" to "30"),
+                ),
+            )
+            ingest(foundVideos)
         } catch (e: Exception) {
-            null
+            toastRes = R.string.error_network
         }
+        return SearchResults(foundUsers, hashtagStats().filter { it.tag.contains(safe) }, foundVideos)
     }
 
     companion object {
-        const val ME_ID = MockData.ME_ID
-        private const val STATE_KEY = "localState.v1"
-
         fun hashtags(caption: String): List<String> =
             caption.split(' ', '\n')
                 .filter { it.startsWith("#") }
                 .map { word -> word.drop(1).filter { it.isLetterOrDigit() || it == '_' }.lowercase() }
                 .filter { it.isNotEmpty() }
-
-        private fun normalized(query: String): String = query.trim().lowercase().trimStart('#', '@')
     }
 }

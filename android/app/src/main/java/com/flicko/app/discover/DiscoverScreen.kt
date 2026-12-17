@@ -32,10 +32,14 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -55,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.flicko.app.R
 import com.flicko.app.data.AppStore
 import com.flicko.app.data.HashtagStat
+import com.flicko.app.data.SearchResults
 import com.flicko.app.data.LocalAppStore
 import com.flicko.app.data.UserProfile
 import com.flicko.app.data.Video
@@ -63,7 +68,7 @@ import com.flicko.app.ui.CountFormatter
 import com.flicko.app.ui.FlickoColors
 import com.flicko.app.ui.VideoGridCell
 
-/** ค้นหา: ผู้ใช้ แฮชแท็ก คลิปยอดนิยม (เฟส 1 ค้นในข้อมูลตัวอย่าง) */
+/** ค้นหา: ผู้ใช้ แฮชแท็ก คลิปยอดนิยม (ค้นจาก Supabase) */
 @Composable
 fun DiscoverScreen(
     onOpenProfile: (String) -> Unit,
@@ -73,6 +78,21 @@ fun DiscoverScreen(
     var query by rememberSaveable { mutableStateOf("") }
     val trimmed = query.trim()
     val focusManager = LocalFocusManager.current
+    var results by remember { mutableStateOf(SearchResults()) }
+    var isSearching by remember { mutableStateOf(false) }
+
+    // รอให้พิมพ์หยุด 0.35 วิ แล้วค่อยค้น (พิมพ์ต่อ = ยกเลิกของเดิม)
+    LaunchedEffect(trimmed) {
+        if (trimmed.isEmpty()) {
+            results = SearchResults()
+            isSearching = false
+            return@LaunchedEffect
+        }
+        isSearching = true
+        delay(350)
+        results = store.search(trimmed)
+        isSearching = false
+    }
 
     Column(
         modifier = Modifier
@@ -100,7 +120,7 @@ fun DiscoverScreen(
             if (trimmed.isEmpty()) {
                 browseContent(store, onHashtag = { query = "#$it" }, onOpenProfile, onOpenFeed)
             } else {
-                resultsContent(store, trimmed, onHashtag = { query = "#$it" }, onOpenProfile, onOpenFeed)
+                resultsContent(results, isSearching, trimmed, onHashtag = { query = "#$it" }, onOpenProfile, onOpenFeed)
             }
         }
     }
@@ -128,7 +148,7 @@ private fun LazyGridScope.browseContent(
         }
     }
     fullLine { SectionTitle(stringResource(R.string.discover_creators)) }
-    store.allCreators.forEach { user ->
+    store.suggestedCreators.forEach { user ->
         fullLine { UserRow(user, onOpenProfile) }
     }
     fullLine { SectionTitle(stringResource(R.string.discover_popular)) }
@@ -139,16 +159,30 @@ private fun LazyGridScope.browseContent(
 }
 
 private fun LazyGridScope.resultsContent(
-    store: AppStore,
+    results: SearchResults,
+    isSearching: Boolean,
     query: String,
     onHashtag: (String) -> Unit,
     onOpenProfile: (String) -> Unit,
     onOpenFeed: (List<Video>, Int) -> Unit,
 ) {
-    val users = store.searchUsers(query)
-    val tags = store.searchHashtags(query)
-    val videos = store.searchVideos(query)
+    val users = results.users
+    val tags = results.hashtags
+    val videos = results.videos
 
+    if (isSearching && results.isEmpty) {
+        fullLine {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 60.dp),
+            ) {
+                CircularProgressIndicator(color = FlickoColors.Brand)
+            }
+        }
+        return
+    }
     if (users.isEmpty() && tags.isEmpty() && videos.isEmpty()) {
         fullLine {
             Text(

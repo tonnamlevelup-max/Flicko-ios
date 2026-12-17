@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -13,8 +15,15 @@ android {
         minSdk = 26
         targetSdk = 35
         // ---- เลขเวอร์ชันของแอป (ให้ตรงกับ ios/project.yml) ----
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+
+        // ค่า Supabase มาจาก android/supabase.properties ที่ CI สร้างจาก GitHub Secrets (ไม่อยู่ใน repo)
+        val supabase = Properties()
+        val supabaseFile = rootProject.file("supabase.properties")
+        if (supabaseFile.exists()) supabaseFile.inputStream().use { supabase.load(it) }
+        buildConfigField("String", "SUPABASE_URL", "\"${supabase.getProperty("SUPABASE_URL", "")}\"")
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"${supabase.getProperty("SUPABASE_PUBLISHABLE_KEY", "")}\"")
     }
 
     buildTypes {

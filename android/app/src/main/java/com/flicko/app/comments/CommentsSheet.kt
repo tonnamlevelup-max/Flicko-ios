@@ -27,13 +27,17 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,7 +60,7 @@ import com.flicko.app.ui.Avatar
 import com.flicko.app.ui.CountFormatter
 import com.flicko.app.ui.FlickoColors
 
-/** sheet คอมเมนต์: ตอบกลับ + ไลก์คอมเมนต์ (เฟส 1 เก็บในเครื่อง) */
+/** sheet คอมเมนต์: ตอบกลับ + ไลก์คอมเมนต์ (บันทึกใน Supabase) */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CommentsSheet(videoId: String, onDismiss: () -> Unit) {
@@ -65,6 +69,14 @@ fun CommentsSheet(videoId: String, onDismiss: () -> Unit) {
     var draft by remember { mutableStateOf("") }
     var replyTarget by remember { mutableStateOf<Comment?>(null) }
     val focusRequester = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    var isLoading by remember { mutableStateOf(true) }
+    var isSending by remember { mutableStateOf(false) }
+
+    LaunchedEffect(videoId) {
+        store.loadComments(videoId)
+        isLoading = false
+    }
 
     val topLevel = store.topLevelComments(videoId)
     val total = store.commentCount(videoId)
@@ -94,7 +106,16 @@ fun CommentsSheet(videoId: String, onDismiss: () -> Unit) {
             }
             HorizontalDivider(color = FlickoColors.Divider)
 
-            if (topLevel.isEmpty()) {
+            if (isLoading && topLevel.isEmpty()) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                ) {
+                    CircularProgressIndicator(color = FlickoColors.Brand)
+                }
+            } else if (topLevel.isEmpty()) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -193,14 +214,21 @@ fun CommentsSheet(videoId: String, onDismiss: () -> Unit) {
                             .focusRequester(focusRequester),
                     )
                 }
-                val canSend = draft.isNotBlank()
+                val canSend = draft.isNotBlank() && !isSending
                 IconButton(
                     enabled = canSend,
                     onClick = {
                         val parent = replyTarget?.let { it.parentId ?: it.id }
-                        store.addComment(videoId, draft, parent)
-                        draft = ""
-                        replyTarget = null
+                        val text = draft
+                        isSending = true
+                        scope.launch {
+                            val ok = store.addComment(videoId, text, parent)
+                            isSending = false
+                            if (ok) {
+                                draft = ""
+                                replyTarget = null
+                            }
+                        }
                     },
                 ) {
                     Icon(
@@ -217,13 +245,13 @@ fun CommentsSheet(videoId: String, onDismiss: () -> Unit) {
 @Composable
 private fun CommentRow(comment: Comment, avatarSize: Dp, onReply: () -> Unit) {
     val store = LocalAppStore.current
-    val author = store.user(comment.authorId)
+    val author = store.user(comment.authorId) ?: comment.authorStub
     val liked = store.isCommentLiked(comment.id)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Avatar(user = author, size = avatarSize)
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = author?.username ?: "",
+                text = author.username,
                 color = FlickoColors.TextSecondary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,

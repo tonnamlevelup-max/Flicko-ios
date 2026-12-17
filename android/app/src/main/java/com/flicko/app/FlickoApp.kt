@@ -37,6 +37,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,9 +58,16 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.flicko.app.create.CreateScreen
+import com.flicko.app.auth.CheckEmailScreen
+import com.flicko.app.auth.OnboardingScreen
+import com.flicko.app.auth.ServerSetupScreen
+import com.flicko.app.auth.SignInScreen
+import com.flicko.app.auth.SplashScreen
 import com.flicko.app.data.AppStore
+import com.flicko.app.data.AuthPhase
+import com.flicko.app.data.AuthService
+import com.flicko.app.data.LocalAuth
 import com.flicko.app.data.LocalAppStore
 import com.flicko.app.data.Video
 import com.flicko.app.discover.DiscoverScreen
@@ -83,7 +92,7 @@ sealed interface Route {
 }
 
 @Composable
-fun FlickoApp(store: AppStore = viewModel()) {
+fun FlickoApp(store: AppStore) {
     var tab by rememberSaveable { mutableStateOf(AppTab.Home) }
     val stack = remember { mutableStateListOf<Route>() }
     val tabStates = rememberSaveableStateHolder()
@@ -118,7 +127,7 @@ fun FlickoApp(store: AppStore = viewModel()) {
                             )
                             AppTab.Inbox -> InboxScreen()
                             AppTab.Profile -> ProfileScreen(
-                                userId = AppStore.ME_ID,
+                                userId = store.myId,
                                 onBack = null,
                                 onOpenFeed = openFeed,
                                 onEditProfile = { push(Route.EditProfile) },
@@ -153,6 +162,63 @@ fun FlickoApp(store: AppStore = viewModel()) {
             }
         }
     }
+}
+
+/** ประตูหน้าแรก: เลือกหน้าตามสถานะการล็อกอิน */
+@Composable
+fun FlickoRoot(auth: AuthService, store: AppStore) {
+    LaunchedEffect(Unit) { auth.bootstrap() }
+    CompositionLocalProvider(LocalAuth provides auth, LocalAppStore provides store) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
+        ) {
+            when (val phase = auth.phase) {
+                AuthPhase.Loading -> SplashScreen()
+                AuthPhase.NeedsServer -> ServerSetupScreen()
+                AuthPhase.SignedOut -> SignInScreen()
+                is AuthPhase.AwaitingEmailConfirmation -> CheckEmailScreen(phase.email)
+                AuthPhase.NeedsOnboarding -> OnboardingScreen()
+                AuthPhase.SignedIn -> {
+                    val me = auth.me
+                    LaunchedEffect(me?.id) {
+                        if (me != null) store.start(auth.api, me)
+                    }
+                    if (store.myId.isNotEmpty()) {
+                        FlickoApp(store)
+                    } else {
+                        SplashScreen()
+                    }
+                }
+            }
+            Toast(modifier = Modifier.align(Alignment.TopCenter))
+        }
+    }
+}
+
+/** แถบข้อความแจ้งเตือนสั้นๆ ด้านบน */
+@Composable
+private fun Toast(modifier: Modifier = Modifier) {
+    val store = LocalAppStore.current
+    val res = store.toastRes ?: return
+    LaunchedEffect(res) {
+        delay(2_500)
+        store.toastRes = null
+    }
+    Text(
+        text = stringResource(res),
+        color = Color.White,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = modifier
+            .statusBarsPadding()
+            .padding(top = 8.dp)
+            .clip(RoundedCornerShape(50))
+            .background(FlickoColors.SurfaceRaised)
+            .clickable { store.toastRes = null }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    )
 }
 
 @Composable
