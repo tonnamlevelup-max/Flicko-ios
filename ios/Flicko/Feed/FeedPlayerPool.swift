@@ -13,6 +13,9 @@ final class FeedPlayerPool: ObservableObject {
     private var loopers: [String: AVPlayerLooper] = [:]
     private var currentID: String?
     private var isActive: Bool = false
+    /// คลิปในหน้าต่างปัจจุบัน (ใช้ตอนดาวน์โหลดล่วงหน้าเสร็จ)
+    private var windowVideos: [String: Video] = [:]
+    private var prefetching: Set<String> = []
 
     private let keepBehind: Int = 1
     private let preloadAhead: Int = 2
@@ -29,13 +32,14 @@ final class FeedPlayerPool: ObservableObject {
         let upper: Int = min(videos.count - 1, index + preloadAhead)
         let window: [Video] = Array(videos[lower...upper])
         let keepIDs: Set<String> = Set(window.map { $0.id })
+        windowVideos = Dictionary(window.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let staleIDs: [String] = players.keys.filter { !keepIDs.contains($0) }
         for id in staleIDs {
             removePlayer(id)
         }
         for video in window where players[video.id] == nil {
-            makePlayer(for: video)
+            prepare(video, isCurrent: video.id == newID)
         }
 
         if currentID != newID {
@@ -63,6 +67,36 @@ final class FeedPlayerPool: ObservableObject {
             removePlayer(id)
         }
         currentID = nil
+        windowVideos = [:]
+    }
+
+    /// คลิปที่อยู่ในแคชแล้ว → สร้าง player จากไฟล์ในเครื่องทันที
+    /// คลิปปัจจุบันที่ยังไม่มีในแคช → เล่นสตรีมเลย (ไม่ให้ผู้ใช้รอ)
+    /// คลิปถัดไปที่ยังไม่มีในแคช → ดาวน์โหลดเก็บก่อน เสร็จแล้วค่อยสร้าง player จากไฟล์
+    private func prepare(_ video: Video, isCurrent: Bool) {
+        guard let remote = video.playableURL else { return }
+        if let local = VideoCache.cachedFile(for: remote) {
+            makePlayer(id: video.id, url: local)
+            return
+        }
+        if isCurrent {
+            makePlayer(id: video.id, url: remote)
+            return
+        }
+        guard !prefetching.contains(video.id) else { return }
+        prefetching.insert(video.id)
+        let id: String = video.id
+        Task { [weak self] in
+            let local: URL? = await VideoCache.shared.prefetch(remote)
+            self?.prefetchFinished(id: id, local: local, remote: remote)
+        }
+    }
+
+    private func prefetchFinished(id: String, local: URL?, remote: URL) {
+        prefetching.remove(id)
+        guard windowVideos[id] != nil, players[id] == nil else { return }
+        makePlayer(id: id, url: local ?? remote)
+        applyPlayback()
     }
 
     private func applyPlayback() {
@@ -76,16 +110,15 @@ final class FeedPlayerPool: ObservableObject {
         }
     }
 
-    private func makePlayer(for video: Video) {
-        guard let url = video.playableURL else { return }
+    private func makePlayer(id: String, url: URL) {
         let item = AVPlayerItem(url: url)
         item.preferredForwardBufferDuration = 5
         let player = AVQueuePlayer()
         player.automaticallyWaitsToMinimizeStalling = true
         // AVPlayerLooper เริ่มโหลดไอเท็มทันที = preload คลิปถัดไป
         let looper = AVPlayerLooper(player: player, templateItem: item)
-        players[video.id] = player
-        loopers[video.id] = looper
+        players[id] = player
+        loopers[id] = looper
     }
 
     private func removePlayer(_ id: String) {

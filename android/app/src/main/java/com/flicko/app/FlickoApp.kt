@@ -65,7 +65,16 @@ import com.flicko.app.auth.OnboardingScreen
 import com.flicko.app.auth.ServerSetupScreen
 import com.flicko.app.auth.SignInScreen
 import com.flicko.app.auth.SplashScreen
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.flicko.app.data.BackgroundCheck
 import com.flicko.app.data.AppStore
+import com.flicko.app.discover.FeedLink
+import com.flicko.app.discover.LocalFeedNav
+import com.flicko.app.discover.SoundScreen
+import com.flicko.app.discover.TagScreen
 import com.flicko.app.data.InboxStore
 import com.flicko.app.data.LocalInbox
 import com.flicko.app.inbox.ChatScreen
@@ -96,6 +105,8 @@ sealed interface Route {
     data object Create : Route
     data class Chat(val otherId: String) : Route
     data object NewMessage : Route
+    data class Tag(val tag: String) : Route
+    data class Sound(val link: FeedLink.Sound) : Route
 }
 
 @Composable
@@ -113,7 +124,31 @@ fun FlickoApp(store: AppStore, inbox: InboxStore) {
 
     BackHandler(enabled = stack.isNotEmpty()) { pop() }
 
-    CompositionLocalProvider(LocalAppStore provides store, LocalInbox provides inbox) {
+    // แตะแจ้งเตือน → ไปแท็บ Inbox
+    LaunchedEffect(inbox.openRequest) {
+        if (inbox.openRequest > 0) {
+            stack.clear()
+            tab = AppTab.Inbox
+        }
+    }
+
+    // ขอสิทธิ์แจ้งเตือน (Android 13+) ครั้งเดียวหลังล็อกอิน
+    val context = LocalContext.current
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (BackgroundCheck.isEnabled(context) && BackgroundCheck.needsPermission(context)) {
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    val feedNav: (FeedLink) -> Unit = { link ->
+        when (link) {
+            is FeedLink.Tag -> push(Route.Tag(link.tag))
+            is FeedLink.Sound -> push(Route.Sound(link))
+        }
+    }
+
+    CompositionLocalProvider(LocalAppStore provides store, LocalInbox provides inbox, LocalFeedNav provides feedNav) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -258,6 +293,8 @@ private fun RouteScreen(
             onSettings = { push(Route.Settings) },
             onMessage = { push(Route.Chat(route.userId)) },
         )
+        is Route.Tag -> TagScreen(tag = route.tag, onBack = onBack, onOpenFeed = openFeed)
+        is Route.Sound -> SoundScreen(link = route.link, onBack = onBack, onOpenFeed = openFeed)
         is Route.Chat -> ChatScreen(
             otherId = route.otherId,
             onBack = onBack,

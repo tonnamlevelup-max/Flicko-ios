@@ -8,8 +8,11 @@ struct FlickoApp: App {
     @StateObject private var auth = AuthService()
     @StateObject private var inbox = InboxStore()
 
+    @Environment(\.scenePhase) private var scenePhase
+
     init() {
         AudioSessionConfigurator.configure()
+        BackgroundRefresh.register()
     }
 
     var body: some Scene {
@@ -22,6 +25,11 @@ struct FlickoApp: App {
                 .environment(\.locale, localizer.locale)
                 .preferredColorScheme(.dark)
                 .tint(Theme.brand)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                BackgroundRefresh.schedule()
+            }
         }
     }
 }

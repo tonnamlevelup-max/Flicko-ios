@@ -38,6 +38,14 @@ class InboxStore(application: Application) : AndroidViewModel(application) {
     var isLoadingConversations: Boolean by mutableStateOf(false)
         private set
 
+    /** เพิ่มขึ้นเมื่อผู้ใช้แตะแจ้งเตือน → หน้าแอปเปิดแท็บ Inbox */
+    var openRequest: Int by mutableStateOf(0)
+        private set
+
+    fun requestOpen() {
+        openRequest += 1
+    }
+
     /** แชตที่เปิดอยู่ (ให้ Realtime โหลดข้อความใหม่ของห้องนี้ทันที) */
     var openThreadId: String? = null
 
@@ -53,6 +61,7 @@ class InboxStore(application: Application) : AndroidViewModel(application) {
         stop()
         this.api = api
         this.myId = myId
+        BackgroundCheck.schedule(getApplication())
         realtime.start(api, myId) { table -> viewModelScope.launch { handleChange(table) } }
         pollJob = viewModelScope.launch {
             while (isActive) {
@@ -100,6 +109,7 @@ class InboxStore(application: Application) : AndroidViewModel(application) {
         val json = runCatching { JSONObject(text) }.getOrNull() ?: return
         unreadNotifications = json.optInt("notifications", 0)
         unreadMessages = json.optInt("messages", 0)
+        BackgroundCheck.remember(getApplication(), unreadNotifications, unreadMessages)
     }
 
     suspend fun loadNotifications() {
@@ -116,6 +126,7 @@ class InboxStore(application: Application) : AndroidViewModel(application) {
         val client = api ?: return
         if (unreadNotifications == 0) return
         unreadNotifications = 0
+        BackgroundCheck.remember(getApplication(), 0, unreadMessages)
         quietly { client.rpc("mark_notifications_read", JSONObject()) }
     }
 

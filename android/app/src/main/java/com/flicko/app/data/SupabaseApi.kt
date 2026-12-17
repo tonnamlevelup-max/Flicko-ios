@@ -1,5 +1,6 @@
 package com.flicko.app.data
 
+import android.content.Context
 import android.net.Uri
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
@@ -400,5 +401,17 @@ class SupabaseApi(private val secure: SecureStore) {
             return publicUrl.substring(index + marker.length).ifEmpty { null }
         }
         private const val SESSION_KEY = "auth.session"
+
+        @Volatile
+        private var instance: SupabaseApi? = null
+
+        /**
+         * ตัวเดียวทั้งโปรเซส (แอป + งานเช็กเบื้องหลัง) กัน refresh token ซ้อนกัน
+         * ซึ่งจะทำให้ Supabase ตัด session และผู้ใช้ถูกล็อกเอาต์
+         */
+        fun shared(context: Context): SupabaseApi =
+            instance ?: synchronized(this) {
+                instance ?: SupabaseApi(SecureStore(context.applicationContext)).also { instance = it }
+            }
     }
 }

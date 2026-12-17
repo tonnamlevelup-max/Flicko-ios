@@ -7,6 +7,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmSignOut: Bool = false
     @State private var selectedLanguage: AppLanguage = .english
+    @AppStorage(BackgroundRefresh.enabledKey) private var backgroundCheck: Bool = true
+    @State private var cacheBytes: Int64 = -1
 
     var body: some View {
         NavigationStack {
@@ -36,6 +38,35 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Toggle(isOn: $backgroundCheck) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(loc.t("settings.backgroundCheck"))
+                            Text(loc.t("settings.backgroundCheckNote"))
+                                .font(.footnote)
+                                .foregroundStyle(Theme.textTertiary)
+                        }
+                    }
+                    .tint(Theme.brand)
+                } header: {
+                    Text(loc.t("settings.notifications"))
+                }
+
+                Section {
+                    row(title: loc.t("settings.videoCache"), value: cacheText)
+                    Button {
+                        Task {
+                            await VideoCache.shared.clear()
+                            await refreshCacheSize()
+                            store.toastKey = "settings.cacheCleared"
+                        }
+                    } label: {
+                        Text(loc.t("settings.clearCache"))
+                    }
+                } header: {
+                    Text(loc.t("settings.storage"))
+                }
+
+                Section {
                     row(title: loc.t("settings.version"), value: versionText)
                     row(title: loc.t("settings.phase"), value: loc.t("settings.phaseValue"))
                 } header: {
@@ -56,6 +87,8 @@ struct SettingsView: View {
                 Button(loc.t("settings.signOut"), role: .destructive) {
                     Task {
                         store.reset()
+                        BackgroundRefresh.cancel()
+                        BackgroundRefresh.forget()
                         await auth.signOut()
                         dismiss()
                     }
@@ -68,7 +101,27 @@ struct SettingsView: View {
             .onChange(of: selectedLanguage) { _, newValue in
                 loc.setLanguage(newValue)
             }
+            .onChange(of: backgroundCheck) { _, isOn in
+                if isOn {
+                    BackgroundRefresh.requestPermissionIfNeeded()
+                    BackgroundRefresh.schedule()
+                } else {
+                    BackgroundRefresh.cancel()
+                }
+            }
+            .task {
+                await refreshCacheSize()
+            }
         }
+    }
+
+    private var cacheText: String {
+        guard cacheBytes >= 0 else { return "…" }
+        return ByteCountFormatter.string(fromByteCount: cacheBytes, countStyle: .file)
+    }
+
+    private func refreshCacheSize() async {
+        cacheBytes = await VideoCache.shared.sizeBytes()
     }
 
     private var versionText: String {

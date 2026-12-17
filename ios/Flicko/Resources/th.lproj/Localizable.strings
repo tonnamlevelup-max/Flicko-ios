@@ -66,7 +66,7 @@
 "settings.about" = "เกี่ยวกับ";
 "settings.version" = "เวอร์ชัน";
 "settings.phase" = "รุ่นทดสอบ";
-"settings.phaseValue" = "เฟส 4 · กล่องข้อความ";
+"settings.phaseValue" = "เฟส 5 · เก็บงาน";
 "auth.signIn" = "เข้าสู่ระบบ";
 "auth.signUp" = "สมัครสมาชิก";
 "auth.signInTitle" = "ยินดีต้อนรับกลับ! เข้าสู่ระบบเพื่อดูต่อ";
@@ -186,3 +186,16 @@
 "chat.placeholder" = "พิมพ์ข้อความ…";
 "chat.failed" = "ส่งไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่";
 "chat.blocked" = "คุณส่งข้อความหาบัญชีนี้ไม่ได้";
+"settings.notifications" = "การแจ้งเตือน";
+"settings.backgroundCheck" = "แจ้งเตือนตอนปิดแอป";
+"settings.backgroundCheckNote" = "เช็กกิจกรรมใหม่ทุก 15 นาทีขึ้นไป ไม่ได้เด้งทันที";
+"settings.storage" = "พื้นที่เก็บข้อมูล";
+"settings.videoCache" = "แคชวิดีโอ";
+"settings.clearCache" = "ล้างแคชวิดีโอ";
+"settings.cacheCleared" = "ล้างแคชวิดีโอแล้ว";
+"notify.channel" = "กิจกรรม";
+"notify.messages" = "ข้อความใหม่ %@ ข้อความ";
+"notify.activity" = "การแจ้งเตือนใหม่ %@ รายการ";
+"tag.views" = "ยอดดู %@ ครั้ง";
+"tag.empty" = "ยังไม่มีคลิปที่นี่";
+"sound.title" = "เสียง";

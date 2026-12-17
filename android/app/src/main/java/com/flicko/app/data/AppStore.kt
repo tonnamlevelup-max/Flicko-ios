@@ -613,6 +613,52 @@ class AppStore(application: Application) : AndroidViewModel(application) {
         return SearchResults(foundUsers, hashtagStats().filter { it.tag.contains(safe) }, foundVideos)
     }
 
+    /** คลิปทั้งหมดที่มี #แท็ก นี้ (กรองซ้ำในเครื่องให้ตรงทั้งคำ) */
+    suspend fun videosWithTag(tag: String): List<Video> {
+        val safe = Q.sanitize(tag.lowercase())
+        val client = api ?: return emptyList()
+        if (safe.isEmpty()) return emptyList()
+        return try {
+            val found = videos(
+                client.select(
+                    "video_feed",
+                    listOf("select" to "*", "caption" to "ilike.*#$safe*", "order" to "view_count.desc", "limit" to "90"),
+                ),
+            ).filter { hashtags(it.caption).contains(safe) }
+            ingest(found)
+            found
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            toastRes = R.string.error_network
+            emptyList()
+        }
+    }
+
+    /** คลิปทั้งหมดที่ใช้เพลง/เสียงเดียวกัน */
+    suspend fun videosWithSound(title: String, artist: String): List<Video> {
+        val client = api ?: return emptyList()
+        return try {
+            val found = videos(
+                client.select(
+                    "video_feed",
+                    listOf(
+                        "select" to "*",
+                        "sound_title" to "eq.$title",
+                        "sound_artist" to "eq.$artist",
+                        "order" to "view_count.desc",
+                        "limit" to "90",
+                    ),
+                ),
+            )
+            ingest(found)
+            found
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            toastRes = R.string.error_network
+            emptyList()
+        }
+    }
+
     companion object {
         val reportReasons = listOf("spam", "nudity", "violence", "harassment", "hate", "minor_safety", "self_harm", "other")
 

@@ -66,7 +66,7 @@
 "settings.about" = "About";
 "settings.version" = "Version";
 "settings.phase" = "Build";
-"settings.phaseValue" = "Phase 4 · inbox";
+"settings.phaseValue" = "Phase 5 · polish";
 "auth.signIn" = "Sign in";
 "auth.signUp" = "Sign up";
 "auth.signInTitle" = "Welcome back! Sign in to keep watching.";
@@ -186,3 +186,16 @@
 "chat.placeholder" = "Message…";
 "chat.failed" = "Couldn't send. Check your connection and try again.";
 "chat.blocked" = "You can't message this account.";
+"settings.notifications" = "Notifications";
+"settings.backgroundCheck" = "Notify me when the app is closed";
+"settings.backgroundCheckNote" = "Checks for new activity every 15 minutes or more. Not instant.";
+"settings.storage" = "Storage";
+"settings.videoCache" = "Video cache";
+"settings.clearCache" = "Clear video cache";
+"settings.cacheCleared" = "Video cache cleared";
+"notify.channel" = "Activity";
+"notify.messages" = "%@ new messages";
+"notify.activity" = "%@ new notifications";
+"tag.views" = "%@ views";
+"tag.empty" = "No videos here yet.";
+"sound.title" = "Sound";

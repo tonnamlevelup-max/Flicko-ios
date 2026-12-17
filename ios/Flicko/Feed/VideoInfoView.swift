@@ -7,14 +7,23 @@ struct VideoInfoView: View {
     let onOpenProfile: ((String) -> Void)?
 
     @EnvironmentObject private var store: AppStore
+    @Environment(\.openFeedRoute) private var openFeedRoute
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             usernameButton
-            CaptionFormatter.text(video.caption)
+            Text(CaptionFormatter.attributed(video.caption))
                 .font(.system(size: 15))
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)
+                .tint(Color.white)
+                .environment(\.openURL, OpenURLAction { url in
+                    if let tag = CaptionFormatter.tag(from: url) {
+                        openFeedRoute?(.tag(tag))
+                        return .handled
+                    }
+                    return .discarded
+                })
             soundRow
         }
         .foregroundStyle(Color.white)
@@ -48,12 +57,18 @@ struct VideoInfoView: View {
     }
 
     private var soundRow: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "music.note")
-                .font(.system(size: 13, weight: .semibold))
-            MarqueeText(text: soundTitle, isAnimating: isPlaying)
-                .frame(width: 190, height: 18)
+        Button {
+            openFeedRoute?(FeedRoute.soundRoute(for: video))
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "music.note")
+                    .font(.system(size: 13, weight: .semibold))
+                MarqueeText(text: soundTitle, isAnimating: isPlaying)
+                    .frame(width: 190, height: 18)
+            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 }
 

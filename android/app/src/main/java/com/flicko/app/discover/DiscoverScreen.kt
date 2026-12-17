@@ -75,6 +75,7 @@ fun DiscoverScreen(
     onOpenFeed: (List<Video>, Int) -> Unit,
 ) {
     val store = LocalAppStore.current
+    val feedNav = LocalFeedNav.current
     var query by rememberSaveable { mutableStateOf("") }
     val trimmed = query.trim()
     val focusManager = LocalFocusManager.current
@@ -118,9 +119,9 @@ fun DiscoverScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             if (trimmed.isEmpty()) {
-                browseContent(store, onHashtag = { query = "#$it" }, onOpenProfile, onOpenFeed)
+                browseContent(store, onHashtag = { feedNav(FeedLink.Tag(it)) }, onOpenProfile, onOpenFeed)
             } else {
-                resultsContent(results, isSearching, trimmed, onHashtag = { query = "#$it" }, onOpenProfile, onOpenFeed)
+                resultsContent(results, isSearching, trimmed, onHashtag = { feedNav(FeedLink.Tag(it)) }, onOpenProfile, onOpenFeed)
             }
         }
     }

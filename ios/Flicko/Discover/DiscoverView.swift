@@ -35,6 +35,7 @@ struct DiscoverView: View {
             .navigationDestination(for: ProfileRoute.self) { route in
                 ProfileView(userID: route.userID)
             }
+            .feedRouteDestinations()
             .fullScreenCover(item: $feedLaunch) { launch in
                 FeedCover(launch: launch)
                     .flickoEnvironment(store: store, localizer: loc)
@@ -135,9 +136,7 @@ struct DiscoverView: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(tags) { tag in
-                    Button {
-                        query = "#" + tag.tag
-                    } label: {
+                    NavigationLink(value: FeedRoute.tag(tag.tag)) {
                         HStack(spacing: 4) {
                             Text("#")
                                 .foregroundStyle(Theme.brand)
@@ -207,9 +206,7 @@ struct DiscoverView: View {
     }
 
     private func hashtagRow(_ tag: HashtagStat) -> some View {
-        Button {
-            query = "#" + tag.tag
-        } label: {
+        NavigationLink(value: FeedRoute.tag(tag.tag)) {
             HStack(spacing: 12) {
                 Image(systemName: "number")
                     .font(.system(size: 18, weight: .bold))

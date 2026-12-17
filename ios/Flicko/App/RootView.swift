@@ -36,6 +36,7 @@ struct RootView: View {
                             .navigationDestination(for: ProfileRoute.self) { route in
                                 ProfileView(userID: route.userID)
                             }
+                            .feedRouteDestinations()
                     }
                 }
             }

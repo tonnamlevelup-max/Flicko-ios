@@ -124,6 +124,19 @@ actor SupabaseAPI {
     private var refreshTask: Task<AuthSession, Error>?
     private let urlSession: URLSession = URLSession(configuration: .default)
 
+    /// เข้ารหัส query เอง: URLComponents ไม่เข้ารหัส & = + ในค่า ทำให้ชื่อเพลงอย่าง "A & B" พัง
+    nonisolated static func encodeQuery(_ items: [URLQueryItem]) -> String {
+        var allowed: CharacterSet = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&=+#?/")
+        let parts: [String] = items.map { item in
+            let name: String = item.name.addingPercentEncoding(withAllowedCharacters: allowed) ?? item.name
+            let raw: String = item.value ?? ""
+            let value: String = raw.addingPercentEncoding(withAllowedCharacters: allowed) ?? raw
+            return name + "=" + value
+        }
+        return parts.joined(separator: "&")
+    }
+
     // MARK: - Setup
 
     func configure(_ newConfig: BackendConfig) {
@@ -416,7 +429,7 @@ actor SupabaseAPI {
             throw APIError.notConfigured
         }
         if !query.isEmpty {
-            components.queryItems = query
+            components.percentEncodedQuery = SupabaseAPI.encodeQuery(query)
         }
         guard let url = components.url else { throw APIError.notConfigured }
 

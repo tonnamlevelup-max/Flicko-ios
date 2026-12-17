@@ -625,6 +625,49 @@ final class AppStore: ObservableObject {
         return tags
     }
 
+    /// คลิปทั้งหมดที่มี #แท็ก นี้ (กรองซ้ำในเครื่องให้ตรงทั้งคำ)
+    func videos(withTag tag: String) async -> [Video] {
+        let safe: String = Q.sanitize(tag.lowercased())
+        guard !safe.isEmpty else { return [] }
+        do {
+            let found: [Video] = try await api.select("video_feed", [
+                AppStore.feedSelect, Q.item("caption", "ilike.*#\(safe)*"),
+                Q.item("order", "view_count.desc"), Q.item("limit", "90")
+            ])
+            let exact: [Video] = found.filter { AppStore.hashtags(in: $0.caption).contains(safe) }
+            ingest(exact)
+            return exact
+        } catch let error as APIError {
+            if error != .cancelled {
+                toastKey = AuthService.errorKey(for: error)
+            }
+            return []
+        } catch {
+            return []
+        }
+    }
+
+    /// คลิปทั้งหมดที่ใช้เพลง/เสียงเดียวกัน
+    func videos(withSoundTitle title: String, artist: String) async -> [Video] {
+        do {
+            let found: [Video] = try await api.select("video_feed", [
+                AppStore.feedSelect,
+                Q.item("sound_title", "eq." + title),
+                Q.item("sound_artist", "eq." + artist),
+                Q.item("order", "view_count.desc"), Q.item("limit", "90")
+            ])
+            ingest(found)
+            return found
+        } catch let error as APIError {
+            if error != .cancelled {
+                toastKey = AuthService.errorKey(for: error)
+            }
+            return []
+        } catch {
+            return []
+        }
+    }
+
     struct SearchResults {
         var users: [UserProfile] = []
         var hashtags: [HashtagStat] = []

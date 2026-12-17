@@ -15,8 +15,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // ---- เลขเวอร์ชันของแอป (ให้ตรงกับ ios/project.yml) ----
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
 
         // ค่า Supabase มาจาก android/supabase.properties ที่ CI สร้างจาก GitHub Secrets (ไม่อยู่ใน repo)
         val supabase = Properties()
@@ -69,6 +69,9 @@ dependencies {
     implementation("androidx.media3:media3-transformer:1.5.1")
     implementation("androidx.media3:media3-effect:1.5.1")
     implementation("androidx.media3:media3-common:1.5.1")
+    implementation("androidx.media3:media3-datasource:1.5.1")
+    implementation("androidx.media3:media3-database:1.5.1")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 

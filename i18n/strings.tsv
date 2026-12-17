@@ -65,7 +65,7 @@ settings.language	Language	ภาษา
 settings.about	About	เกี่ยวกับ
 settings.version	Version	เวอร์ชัน
 settings.phase	Build	รุ่นทดสอบ
-settings.phaseValue	Phase 4 · inbox	เฟส 4 · กล่องข้อความ
+settings.phaseValue	Phase 5 · polish	เฟส 5 · เก็บงาน
 auth.signIn	Sign in	เข้าสู่ระบบ
 auth.signUp	Sign up	สมัครสมาชิก
 auth.signInTitle	Welcome back! Sign in to keep watching.	ยินดีต้อนรับกลับ! เข้าสู่ระบบเพื่อดูต่อ
@@ -185,3 +185,16 @@ chat.start	Say hi 👋	ทักทายกันเลย 👋
 chat.placeholder	Message…	พิมพ์ข้อความ…
 chat.failed	Couldn't send. Check your connection and try again.	ส่งไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่
 chat.blocked	You can't message this account.	คุณส่งข้อความหาบัญชีนี้ไม่ได้
+settings.notifications	Notifications	การแจ้งเตือน
+settings.backgroundCheck	Notify me when the app is closed	แจ้งเตือนตอนปิดแอป
+settings.backgroundCheckNote	Checks for new activity every 15 minutes or more. Not instant.	เช็กกิจกรรมใหม่ทุก 15 นาทีขึ้นไป ไม่ได้เด้งทันที
+settings.storage	Storage	พื้นที่เก็บข้อมูล
+settings.videoCache	Video cache	แคชวิดีโอ
+settings.clearCache	Clear video cache	ล้างแคชวิดีโอ
+settings.cacheCleared	Video cache cleared	ล้างแคชวิดีโอแล้ว
+notify.channel	Activity	กิจกรรม
+notify.messages	%@ new messages	ข้อความใหม่ %@ ข้อความ
+notify.activity	%@ new notifications	การแจ้งเตือนใหม่ %@ รายการ
+tag.views	%@ views	ยอดดู %@ ครั้ง
+tag.empty	No videos here yet.	ยังไม่มีคลิปที่นี่
+sound.title	Sound	เสียง

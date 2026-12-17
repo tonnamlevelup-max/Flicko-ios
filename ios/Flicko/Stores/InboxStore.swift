@@ -73,6 +73,7 @@ final class InboxStore: ObservableObject {
               let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
         unreadNotifications = (object["notifications"] as? NSNumber)?.intValue ?? 0
         unreadMessages = (object["messages"] as? NSNumber)?.intValue ?? 0
+        BackgroundRefresh.remember(notifications: unreadNotifications, messages: unreadMessages)
     }
 
     // MARK: - Notifications
@@ -91,6 +92,7 @@ final class InboxStore: ObservableObject {
     func markNotificationsRead() async {
         guard unreadNotifications > 0 else { return }
         unreadNotifications = 0
+        BackgroundRefresh.remember(notifications: 0, messages: unreadMessages)
         try? await api.rpc("mark_notifications_read", body: Data("{}".utf8))
     }
 

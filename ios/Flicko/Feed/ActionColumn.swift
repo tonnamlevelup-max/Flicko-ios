@@ -8,6 +8,7 @@ struct ActionColumn: View {
     let onMore: () -> Void
     let onOpenProfile: ((String) -> Void)?
 
+    @Environment(\.openFeedRoute) private var openFeedRoute
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var loc: Localizer
 
@@ -19,8 +20,13 @@ struct ActionColumn: View {
             saveButton
             shareButton
             moreButton
-            SpinningDisc(hue: video.soundHue, isSpinning: isPlaying)
-                .padding(.top, 6)
+            Button {
+                openFeedRoute?(FeedRoute.soundRoute(for: video))
+            } label: {
+                SpinningDisc(hue: video.soundHue, isSpinning: isPlaying)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 6)
         }
         .frame(width: 62)
     }

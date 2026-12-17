@@ -1,5 +1,10 @@
 package com.flicko.app.feed
 
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.withLink
+import com.flicko.app.data.AppStore
+import com.flicko.app.discover.FeedLink
+import com.flicko.app.discover.LocalFeedNav
 import android.content.Intent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -276,15 +281,19 @@ private fun VideoInfo(video: Video, onOpenProfile: ((String) -> Unit)?, modifier
                 )
             }
         }
+        val feedNav = LocalFeedNav.current
         Text(
-            text = captionText(video.caption),
+            text = captionText(video.caption) { tag -> feedNav(FeedLink.Tag(tag)) },
             color = Color.White,
             fontSize = 15.sp,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             style = shadowStyle,
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.clickable { feedNav(FeedLink.sound(video)) },
+        ) {
             Icon(
                 imageVector = Icons.Filled.MusicNote,
                 contentDescription = null,
@@ -306,14 +315,17 @@ private fun VideoInfo(video: Video, onOpenProfile: ((String) -> Unit)?, modifier
     }
 }
 
-/** ทำ #แฮชแท็ก และ @mention ให้เป็นตัวหนา */
-private fun captionText(caption: String) = buildAnnotatedString {
+/** ทำ #แฮชแท็ก และ @mention ให้เป็นตัวหนา และแตะ #แฮชแท็ก เพื่อเปิดหน้าแท็กได้ */
+private fun captionText(caption: String, onTag: (String) -> Unit) = buildAnnotatedString {
     val words = caption.split(" ")
     words.forEachIndexed { index, word ->
-        if (word.startsWith("#") || word.startsWith("@")) {
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(word) }
-        } else {
-            append(word)
+        val tag = if (word.startsWith("#")) AppStore.hashtags(word).firstOrNull() else null
+        when {
+            tag != null -> withLink(LinkAnnotation.Clickable(tag = "tag:$tag") { onTag(tag) }) {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(word) }
+            }
+            word.startsWith("@") -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(word) }
+            else -> append(word)
         }
         if (index < words.lastIndex) append(" ")
     }
@@ -428,7 +440,15 @@ private fun ActionColumn(
                     onClick = onMore,
                 ),
         )
-        SpinningDisc(hue = video.soundHue, isSpinning = isPlaying)
+        val feedNav = LocalFeedNav.current
+        Box(
+            modifier = Modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { feedNav(FeedLink.sound(video)) },
+        ) {
+            SpinningDisc(hue = video.soundHue, isSpinning = isPlaying)
+        }
     }
 }
 

@@ -13,19 +13,21 @@ struct HomeView: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var loc: Localizer
     @State private var feed: FeedKind = .forYou
-    @State private var path: [ProfileRoute] = []
+    @State private var path = NavigationPath()
 
     var body: some View {
         NavigationStack(path: $path) {
             ZStack(alignment: .top) {
                 Color.black.ignoresSafeArea()
                 feedContent
+                    .environment(\.openFeedRoute, { route in path.append(route) })
                 FeedTopBar(selection: $feed, onSearch: onSearch)
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ProfileRoute.self) { route in
                 ProfileView(userID: route.userID)
             }
+            .feedRouteDestinations()
         }
     }
 

@@ -44,6 +44,7 @@ struct AuthGateView: View {
                     if let me = auth.me {
                         store.start(me: me)
                         inbox.start(myID: me.id)
+                        BackgroundRefresh.requestPermissionIfNeeded()
                     }
                 }
         }

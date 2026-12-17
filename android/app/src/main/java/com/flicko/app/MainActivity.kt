@@ -27,7 +27,10 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // ค่าเริ่มต้นเป็นภาษาอังกฤษ (ผู้ใช้เปลี่ยนเป็นไทยได้ในหน้าตั้งค่า)
         LanguageManager.ensureDefault()
-        if (savedInstanceState == null) handleLink(intent)
+        if (savedInstanceState == null) {
+            handleLink(intent)
+            handleOpenInbox(intent)
+        }
         setContent {
             FlickoTheme {
                 FlickoRoot(auth = auth, store = store, inbox = inbox)
@@ -38,6 +41,18 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleLink(intent)
+        handleOpenInbox(intent)
+    }
+
+    private fun handleOpenInbox(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_INBOX, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_INBOX)
+            inbox.requestOpen()
+        }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_INBOX = "open_inbox"
     }
 
     /** flicko://auth-callback?code=... (Google) หรือ #access_token=... (ยืนยันอีเมล) */

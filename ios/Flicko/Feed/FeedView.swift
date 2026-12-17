@@ -107,6 +107,9 @@ struct FeedCover: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @EnvironmentObject private var store: AppStore
+    @EnvironmentObject private var loc: Localizer
+    @State private var route: FeedRoute?
 
     var body: some View {
         GeometryReader { geo in
@@ -114,11 +117,12 @@ struct FeedCover: View {
                 Color.black.ignoresSafeArea()
                 FeedView(
                     videos: launch.videos,
-                    isActive: scenePhase == .active,
+                    isActive: scenePhase == .active && route == nil,
                     startID: launch.startID,
                     bottomInset: geo.safeAreaInsets.bottom,
                     onOpenProfile: { _ in dismiss() }
                 )
+                .environment(\.openFeedRoute, { newRoute in route = newRoute })
                 .ignoresSafeArea()
 
                 Button {
@@ -132,6 +136,14 @@ struct FeedCover: View {
                 }
                 .padding(.leading, 8)
             }
+        }
+        .sheet(item: $route) { current in
+            NavigationStack {
+                FeedRouteView(route: current)
+                    .feedRouteDestinations()
+            }
+            .flickoEnvironment(store: store, localizer: loc)
+            .preferredColorScheme(.dark)
         }
     }
 }

@@ -3,6 +3,8 @@ package com.flicko.app.feed
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.DrawableRes
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +51,7 @@ object VideoSources {
 }
 
 /**
- * จัดการ ExoPlayer ของฟีด: สร้างไว้เฉพาะคลิปก่อนหน้า 1 + ปัจจุบัน + ถัดไป 1 (preload)
+ * จัดการ ExoPlayer ของฟีด: สร้างไว้เฉพาะคลิปก่อนหน้า 1 + ปัจจุบัน + ถัดไป 2 (preload ผ่านแคช)
  * คลิปปัจจุบันเล่นวนซ้ำ คลิปอื่นหยุดไว้ที่เฟรมแรก
  */
 class FeedPlayerPool(private val context: Context) {
@@ -108,9 +110,12 @@ class FeedPlayerPool(private val context: Context) {
         }
     }
 
+    @OptIn(UnstableApi::class)
     private fun createPlayer(video: Video) {
         val uri = VideoSources.uri(context, video.videoUrl) ?: return
-        val player = ExoPlayer.Builder(context).build().apply {
+        val player = ExoPlayer.Builder(context)
+            .setMediaSourceFactory(VideoCache.mediaSourceFactory(context))
+            .build().apply {
             setMediaItem(MediaItem.fromUri(uri))
             repeatMode = Player.REPEAT_MODE_ONE
             playWhenReady = false
@@ -125,6 +130,6 @@ class FeedPlayerPool(private val context: Context) {
 
     private companion object {
         const val KEEP_BEHIND = 1
-        const val PRELOAD_AHEAD = 1
+        const val PRELOAD_AHEAD = 2
     }
 }

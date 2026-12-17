@@ -68,7 +68,7 @@
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
     <string name="settings_phase">Build</string>
-    <string name="settings_phaseValue">Phase 4 · inbox</string>
+    <string name="settings_phaseValue">Phase 5 · polish</string>
     <string name="auth_signIn">Sign in</string>
     <string name="auth_signUp">Sign up</string>
     <string name="auth_signInTitle">Welcome back! Sign in to keep watching.</string>
@@ -188,4 +188,17 @@
     <string name="chat_placeholder">Message…</string>
     <string name="chat_failed">Couldn\'t send. Check your connection and try again.</string>
     <string name="chat_blocked">You can\'t message this account.</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_backgroundCheck">Notify me when the app is closed</string>
+    <string name="settings_backgroundCheckNote">Checks for new activity every 15 minutes or more. Not instant.</string>
+    <string name="settings_storage">Storage</string>
+    <string name="settings_videoCache">Video cache</string>
+    <string name="settings_clearCache">Clear video cache</string>
+    <string name="settings_cacheCleared">Video cache cleared</string>
+    <string name="notify_channel">Activity</string>
+    <string name="notify_messages" formatted="true">%1$s new messages</string>
+    <string name="notify_activity" formatted="true">%1$s new notifications</string>
+    <string name="tag_views" formatted="true">%1$s views</string>
+    <string name="tag_empty">No videos here yet.</string>
+    <string name="sound_title">Sound</string>
 </resources>

@@ -116,4 +116,41 @@ enum CaptionFormatter {
         }
         return result
     }
+
+    /// แบบแตะได้: #แฮชแท็ก เป็นลิงก์ flicko://tag/<แท็ก> (จัดการด้วย OpenURLAction)
+    @MainActor
+    static func attributed(_ caption: String) -> AttributedString {
+        let words: [Substring] = caption.split(separator: " ", omittingEmptySubsequences: false)
+        var result = AttributedString()
+        for (index, word) in words.enumerated() {
+            if index > 0 {
+                result.append(AttributedString(" "))
+            }
+            let value: String = String(word)
+            var piece = AttributedString(value)
+            if value.hasPrefix("#") || value.hasPrefix("@") {
+                piece.inlinePresentationIntent = .stronglyEmphasized
+            }
+            if value.hasPrefix("#"), let tag = AppStore.hashtags(in: value).first, let url = tagURL(tag) {
+                piece.link = url
+            }
+            result.append(piece)
+        }
+        return result
+    }
+
+    static func tagURL(_ tag: String) -> URL? {
+        var components = URLComponents()
+        components.scheme = "flicko"
+        components.host = "tag"
+        components.path = "/" + tag
+        return components.url
+    }
+
+    /// อ่านแท็กกลับจากลิงก์ flicko://tag/<แท็ก>
+    static func tag(from url: URL) -> String? {
+        guard url.scheme == "flicko", url.host == "tag" else { return nil }
+        let tag: String = String(url.path.dropFirst())
+        return tag.isEmpty ? nil : tag
+    }
 }

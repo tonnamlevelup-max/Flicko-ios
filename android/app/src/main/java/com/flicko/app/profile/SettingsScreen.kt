@@ -3,6 +3,8 @@ package com.flicko.app.profile
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +19,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.flicko.app.data.LocalAppStore
+import com.flicko.app.data.BackgroundCheck
+import com.flicko.app.feed.VideoCache
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import android.text.format.Formatter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.flicko.app.data.LocalAuth
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -64,6 +77,7 @@ fun SettingsScreen(onClose: () -> Unit) {
     val selected = LanguageManager.current()
     val auth = LocalAuth.current
     val store = LocalAppStore.current
+    val context = LocalContext.current
     var confirmSignOut by remember { mutableStateOf(false) }
 
     if (confirmSignOut) {
@@ -74,6 +88,8 @@ fun SettingsScreen(onClose: () -> Unit) {
                 TextButton(onClick = {
                     confirmSignOut = false
                     store.reset()
+                    BackgroundCheck.cancel(context)
+                    BackgroundCheck.forget(context)
                     auth.signOut()
                 }) {
                     Text(stringResource(R.string.settings_signOut), color = FlickoColors.Brand)
@@ -90,7 +106,8 @@ fun SettingsScreen(onClose: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(FlickoColors.Surface),
+            .background(FlickoColors.Surface)
+            .verticalScroll(rememberScrollState()),
     ) {
         SimpleTopBar(
             title = stringResource(R.string.settings_title),
@@ -126,6 +143,57 @@ fun SettingsScreen(onClose: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { confirmSignOut = true }
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+        )
+        HorizontalDivider(color = FlickoColors.Divider, modifier = Modifier.padding(top = 8.dp))
+        SectionHeader(stringResource(R.string.settings_notifications))
+        var backgroundOn by remember { mutableStateOf(BackgroundCheck.isEnabled(context)) }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_backgroundCheck), color = Color.White, fontSize = 16.sp)
+                Text(stringResource(R.string.settings_backgroundCheckNote), color = FlickoColors.TextTertiary, fontSize = 13.sp)
+            }
+            Switch(
+                checked = backgroundOn,
+                onCheckedChange = {
+                    backgroundOn = it
+                    BackgroundCheck.setEnabled(context, it)
+                },
+                colors = SwitchDefaults.colors(checkedTrackColor = FlickoColors.Brand),
+            )
+        }
+        HorizontalDivider(color = FlickoColors.Divider, modifier = Modifier.padding(top = 8.dp))
+        SectionHeader(stringResource(R.string.settings_storage))
+        val scope = rememberCoroutineScope()
+        var cacheBytes by remember { mutableStateOf(-1L) }
+        LaunchedEffect(Unit) {
+            cacheBytes = withContext(Dispatchers.IO) { VideoCache.sizeBytes(context) }
+        }
+        InfoRow(
+            stringResource(R.string.settings_videoCache),
+            if (cacheBytes < 0) "…" else Formatter.formatShortFileSize(context, cacheBytes),
+        )
+        Text(
+            text = stringResource(R.string.settings_clearCache),
+            color = FlickoColors.Brand,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    scope.launch {
+                        cacheBytes = withContext(Dispatchers.IO) {
+                            VideoCache.clear(context)
+                            VideoCache.sizeBytes(context)
+                        }
+                        store.toastRes = R.string.settings_cacheCleared
+                    }
+                }
                 .padding(horizontal = 20.dp, vertical = 14.dp),
         )
         HorizontalDivider(color = FlickoColors.Divider, modifier = Modifier.padding(top = 8.dp))

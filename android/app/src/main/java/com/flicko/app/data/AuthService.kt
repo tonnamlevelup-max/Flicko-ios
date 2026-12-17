@@ -30,7 +30,7 @@ sealed interface AuthPhase {
 /** สถานะการล็อกอินของทั้งแอป */
 class AuthService(application: Application) : AndroidViewModel(application) {
     val secure = SecureStore(application)
-    val api = SupabaseApi(secure)
+    val api = SupabaseApi.shared(application)
 
     var phase: AuthPhase by mutableStateOf(AuthPhase.Loading)
         private set
