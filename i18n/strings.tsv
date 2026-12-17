@@ -26,7 +26,6 @@ common.back	Back	ย้อนกลับ
 common.done	Done	เสร็จ
 common.save	Save	บันทึก
 create.title	Create	สร้างคลิป
-create.body	Camera recording, editing and posting arrive in Phase 3.	การอัดวิดีโอ ตัดต่อ และโพสต์คลิป จะมาในเฟส 3
 discover.searchPlaceholder	Search users, hashtags, videos	ค้นหาผู้ใช้ แฮชแท็ก คลิป
 discover.trending	Trending hashtags	แฮชแท็กมาแรง
 discover.creators	Suggested creators	ครีเอเตอร์แนะนำ
@@ -57,7 +56,7 @@ profile.tab.videos	Videos	คลิป
 profile.tab.liked	Liked	ที่ถูกใจ
 profile.tab.saved	Saved	ที่บันทึกไว้
 profile.empty.myVideos	Share your first video	แชร์คลิปแรกของคุณ
-profile.empty.myVideosBody	Posting videos arrives in Phase 3.	การโพสต์คลิปจะมาในเฟส 3
+profile.empty.myVideosBody	Tap + below to record or upload your first video.	แตะ + ด้านล่างเพื่ออัดหรืออัปโหลดคลิปแรก
 profile.empty.userVideos	No videos yet	ยังไม่มีคลิป
 profile.empty.liked	Videos you like will appear here	คลิปที่คุณกดถูกใจจะแสดงที่นี่
 profile.empty.saved	Videos you save will appear here	คลิปที่คุณบันทึกจะแสดงที่นี่
@@ -66,7 +65,7 @@ settings.language	Language	ภาษา
 settings.about	About	เกี่ยวกับ
 settings.version	Version	เวอร์ชัน
 settings.phase	Build	รุ่นทดสอบ
-settings.phaseValue	Phase 2 · Supabase	เฟส 2 · Supabase
+settings.phaseValue	Phase 3 · posting	เฟส 3 · โพสต์คลิป
 auth.signIn	Sign in	เข้าสู่ระบบ
 auth.signUp	Sign up	สมัครสมาชิก
 auth.signInTitle	Welcome back! Sign in to keep watching.	ยินดีต้อนรับกลับ! เข้าสู่ระบบเพื่อดูต่อ
@@ -107,3 +106,63 @@ settings.email	Email	อีเมล
 settings.server	Server	เซิร์ฟเวอร์
 settings.signOut	Sign out	ออกจากระบบ
 settings.signOutConfirm	Sign out of Flicko?	ออกจาก Flicko ใช่ไหม?
+create.flip	Flip	สลับกล้อง
+create.timerOff	Timer	จับเวลา
+create.upload	Upload	อัปโหลด
+create.undo	Delete	ลบช่วง
+create.next	Next	ถัดไป
+create.record	Record	อัด
+create.stop	Stop	หยุด
+create.discardTitle	Discard this recording?	ทิ้งคลิปที่อัดไว้ใช่ไหม?
+create.discard	Discard	ทิ้ง
+create.cameraDenied	Flicko needs camera and microphone access to record. You can still upload a video from your library.	Flicko ต้องได้รับสิทธิ์กล้องและไมโครโฟนเพื่ออัดวิดีโอ แต่ยังอัปโหลดคลิปจากคลังรูปได้
+create.cameraUnavailable	No camera on this device. Upload a video from your library instead.	เครื่องนี้ไม่มีกล้อง อัปโหลดคลิปจากคลังรูปแทนได้
+create.openSettings	Open Settings	เปิดการตั้งค่า
+create.prepareFailed	Couldn't open this video. Try another one.	เปิดคลิปนี้ไม่ได้ ลองคลิปอื่น
+editor.title	Edit	ตัดต่อ
+editor.trim	Trim	ตัดช่วง
+editor.length	%@ s	%@ วินาที
+editor.start	Start	เริ่ม
+editor.end	End	จบ
+editor.maxHint	Videos can be up to 60 seconds.	คลิปยาวได้สูงสุด 60 วินาที
+editor.caption	Caption	แคปชัน
+editor.captionPlaceholder	Describe your video… #hashtags @mentions	บรรยายคลิปของคุณ… #แฮชแท็ก @เมนชัน
+editor.hashtag	Hashtag	แฮชแท็ก
+editor.post	Post	โพสต์
+editor.rules	Only post videos you made or have the right to share. No nudity, violence or content involving minors.	โพสต์เฉพาะคลิปที่คุณทำเองหรือมีสิทธิ์เผยแพร่ ห้ามภาพโป๊ ความรุนแรง หรือเนื้อหาที่เกี่ยวกับผู้เยาว์ในทางไม่เหมาะสม
+editor.stage.compressing	Preparing video…	กำลังเตรียมคลิป…
+editor.stage.uploading	Uploading…	กำลังอัปโหลด…
+editor.stage.cover	Uploading cover…	กำลังอัปโหลดรูปปก…
+editor.stage.publishing	Publishing…	กำลังโพสต์…
+editor.posted	Your video is posted!	โพสต์คลิปแล้ว!
+editor.error.tooLarge	This video is too large. Try a shorter clip.	คลิปใหญ่เกินไป ลองตัดให้สั้นลง
+editor.error.upload	Upload failed. Check your connection and try again.	อัปโหลดไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่
+safety.options	More options	ตัวเลือกเพิ่มเติม
+safety.report	Report	รายงาน
+safety.reportUser	Report account	รายงานบัญชี
+safety.notInterested	Not interested	ไม่สนใจ
+safety.block	Block	บล็อก
+safety.blockUser	Block @%@	บล็อก @%@
+safety.blockConfirm	Block @%@?	บล็อก @%@ ใช่ไหม?
+safety.blockExplain	They won't see your videos or comments, and you won't see theirs. They won't be told.	เขาจะไม่เห็นคลิปและความคิดเห็นของคุณ และคุณจะไม่เห็นของเขา โดยเขาจะไม่ได้รับแจ้ง
+safety.unblock	Unblock	เลิกบล็อก
+safety.blocked	Account blocked	บล็อกบัญชีแล้ว
+safety.unblocked	Account unblocked	เลิกบล็อกแล้ว
+safety.blockedProfile	You blocked this account.	คุณบล็อกบัญชีนี้อยู่
+safety.hidden	You'll see fewer videos like this	จะแสดงคลิปแบบนี้น้อยลง
+safety.delete	Delete video	ลบคลิป
+safety.deleteConfirm	Delete this video? This can't be undone.	ลบคลิปนี้ใช่ไหม? กู้คืนไม่ได้
+safety.deleted	Video deleted	ลบคลิปแล้ว
+safety.reportThanks	Thanks for reporting. We'll review it.	ขอบคุณที่รายงาน เราจะตรวจสอบ
+report.why	Why are you reporting this?	ทำไมถึงรายงาน?
+report.reason.spam	Spam or scam	สแปมหรือหลอกลวง
+report.reason.nudity	Nudity or sexual content	ภาพโป๊หรือเนื้อหาทางเพศ
+report.reason.violence	Violence or dangerous acts	ความรุนแรงหรือการกระทำที่อันตราย
+report.reason.harassment	Harassment or bullying	การคุกคามหรือกลั่นแกล้ง
+report.reason.hate	Hate speech	ถ้อยคำแสดงความเกลียดชัง
+report.reason.minor_safety	Child safety	ความปลอดภัยของเด็ก
+report.reason.self_harm	Suicide or self-harm	การฆ่าตัวตายหรือทำร้ายตัวเอง
+report.reason.other	Something else	อื่นๆ
+report.detailsPlaceholder	Add details (optional)	รายละเอียดเพิ่มเติม (ไม่บังคับ)
+report.footer	Reports are anonymous. Videos reported by several people are hidden until reviewed.	การรายงานไม่เปิดเผยตัวตน คลิปที่ถูกรายงานหลายคนจะถูกซ่อนไว้รอตรวจ
+report.submit	Submit	ส่ง

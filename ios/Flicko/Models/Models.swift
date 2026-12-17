@@ -16,6 +16,7 @@ struct UserProfile: Identifiable, Codable, Equatable, Hashable {
     var isVerified: Bool
     var onboarded: Bool
     var followedByMe: Bool
+    var blockedByMe: Bool
 
     init(
         id: String,
@@ -29,7 +30,8 @@ struct UserProfile: Identifiable, Codable, Equatable, Hashable {
         likeCount: Int = 0,
         isVerified: Bool = false,
         onboarded: Bool = true,
-        followedByMe: Bool = false
+        followedByMe: Bool = false,
+        blockedByMe: Bool = false
     ) {
         self.id = id
         self.username = username
@@ -43,6 +45,7 @@ struct UserProfile: Identifiable, Codable, Equatable, Hashable {
         self.isVerified = isVerified
         self.onboarded = onboarded
         self.followedByMe = followedByMe
+        self.blockedByMe = blockedByMe
     }
 
     enum CodingKeys: String, CodingKey {
@@ -56,6 +59,7 @@ struct UserProfile: Identifiable, Codable, Equatable, Hashable {
         case isVerified = "is_verified"
         case onboarded
         case followedByMe = "followed_by_me"
+        case blockedByMe = "blocked_by_me"
     }
 
     init(from decoder: Decoder) throws {
@@ -72,6 +76,7 @@ struct UserProfile: Identifiable, Codable, Equatable, Hashable {
         isVerified = try c.decodeIfPresent(Bool.self, forKey: .isVerified) ?? false
         onboarded = try c.decodeIfPresent(Bool.self, forKey: .onboarded) ?? true
         followedByMe = try c.decodeIfPresent(Bool.self, forKey: .followedByMe) ?? false
+        blockedByMe = try c.decodeIfPresent(Bool.self, forKey: .blockedByMe) ?? false
     }
 
     /// ชื่อที่แสดง ถ้าว่างใช้ username

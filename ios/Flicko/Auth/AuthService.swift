@@ -132,6 +132,11 @@ final class AuthService: ObservableObject {
     // MARK: - Google (OAuth + PKCE ผ่าน ASWebAuthenticationSession)
 
     func signInWithGoogle() async {
+        if await api.isProviderEnabled("google") == false {
+            errorKey = "auth.error.googleDisabled"
+            errorKeyRaw = nil
+            return
+        }
         await run {
             let verifier: String = PKCE.makeVerifier()
             let challenge: String = PKCE.challenge(for: verifier)

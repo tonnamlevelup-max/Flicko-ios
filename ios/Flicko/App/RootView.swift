@@ -43,7 +43,7 @@ struct RootView: View {
         }
         .background(Color.black.ignoresSafeArea())
         .fullScreenCover(isPresented: $showCreate) {
-            CreatePlaceholderView()
+            CreateView()
                 .flickoEnvironment(store: store, localizer: loc)
         }
     }

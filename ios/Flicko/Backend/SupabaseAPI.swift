@@ -325,6 +325,49 @@ actor SupabaseAPI {
         _ = try await send("POST", path: "rest/v1/rpc/" + function, body: body)
     }
 
+    // MARK: - Storage
+
+    /// อัปโหลดไฟล์ไปที่ bucket (โฟลเดอร์แรกต้องเป็น user id ตาม policy)
+    func upload(bucket: String, path: String, data: Data, contentType: String) async throws {
+        _ = try await send(
+            "POST",
+            path: "storage/v1/object/\(bucket)/\(path)",
+            body: data,
+            contentType: contentType,
+            extraHeaders: ["x-upsert": "false", "cache-control": "max-age=31536000"],
+            timeout: 300
+        )
+    }
+
+    func removeObjects(bucket: String, paths: [String]) async throws {
+        guard !paths.isEmpty else { return }
+        let body: Data = JSONBody.make(["prefixes": paths])
+        _ = try await send("DELETE", path: "storage/v1/object/\(bucket)", body: body)
+    }
+
+    func publicURL(bucket: String, path: String) throws -> String {
+        guard let config = config else { throw APIError.notConfigured }
+        return config.url.absoluteString + "/storage/v1/object/public/\(bucket)/\(path)"
+    }
+
+    /// ตำแหน่งไฟล์ใน bucket จาก public URL (ใช้ตอนลบคลิป)
+    static func storagePath(fromPublicURL url: String, bucket: String) -> String? {
+        let marker: String = "/storage/v1/object/public/\(bucket)/"
+        guard let range = url.range(of: marker) else { return nil }
+        let path: String = String(url[range.upperBound...])
+        return path.isEmpty ? nil : path
+    }
+
+    /// เซิร์ฟเวอร์เปิดการล็อกอินด้วย provider นี้หรือยัง (nil = เช็กไม่ได้)
+    func isProviderEnabled(_ provider: String) async -> Bool? {
+        guard let data = try? await send("GET", path: "auth/v1/settings", authorized: false),
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let external = object["external"] as? [String: Any] else {
+            return nil
+        }
+        return external[provider] as? Bool
+    }
+
     // MARK: - HTTP
 
     private func send(
@@ -334,6 +377,9 @@ actor SupabaseAPI {
         body: Data? = nil,
         authorized: Bool = true,
         prefer: String? = nil,
+        contentType: String = "application/json",
+        extraHeaders: [String: String] = [:],
+        timeout: TimeInterval = 30,
         isRetry: Bool = false
     ) async throws -> Data {
         guard let config = config else { throw APIError.notConfigured }
@@ -348,9 +394,12 @@ actor SupabaseAPI {
 
         var request = URLRequest(url: url)
         request.httpMethod = method
-        request.timeoutInterval = 30
+        request.timeoutInterval = timeout
         request.setValue(config.key, forHTTPHeaderField: "apikey")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        for (name, value) in extraHeaders {
+            request.setValue(value, forHTTPHeaderField: name)
+        }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let prefer = prefer {
             request.setValue(prefer, forHTTPHeaderField: "Prefer")
@@ -371,7 +420,10 @@ actor SupabaseAPI {
         let status: Int = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 401 && authorized && !isRetry {
             try await refreshSession()
-            return try await send(method, path: path, query: query, body: body, authorized: authorized, prefer: prefer, isRetry: true)
+            return try await send(
+                method, path: path, query: query, body: body, authorized: authorized, prefer: prefer,
+                contentType: contentType, extraHeaders: extraHeaders, timeout: timeout, isRetry: true
+            )
         }
         guard (200..<300).contains(status) else {
             throw APIError.server(status: status, message: SupabaseAPI.errorMessage(from: data))

@@ -5,6 +5,7 @@ struct ActionColumn: View {
     let video: Video
     let isPlaying: Bool
     let onComment: () -> Void
+    let onMore: () -> Void
     let onOpenProfile: ((String) -> Void)?
 
     @EnvironmentObject private var store: AppStore
@@ -17,6 +18,7 @@ struct ActionColumn: View {
             commentButton
             saveButton
             shareButton
+            moreButton
             SpinningDisc(hue: video.soundHue, isSpinning: isPlaying)
                 .padding(.top, 6)
         }
@@ -123,6 +125,21 @@ struct ActionColumn: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(loc.t("action.share")))
+    }
+}
+
+extension ActionColumn {
+    var moreButton: some View {
+        Button(action: onMore) {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 26, weight: .bold))
+                .foregroundStyle(Color.white)
+                .frame(width: 44, height: 28)
+                .shadow(color: Color.black.opacity(0.3), radius: 3, x: 0, y: 1)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(loc.t("safety.options")))
     }
 }
 

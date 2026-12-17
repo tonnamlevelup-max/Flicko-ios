@@ -71,9 +71,19 @@ struct FillImage: View {
         Color.black
             .overlay {
                 if let name = name {
-                    Image(name)
-                        .resizable()
-                        .scaledToFill()
+                    if name.hasPrefix("http"), let url = URL(string: name) {
+                        AsyncImage(url: url) { image in
+                            image
+                                .resizable()
+                                .scaledToFill()
+                        } placeholder: {
+                            Theme.surfaceRaised
+                        }
+                    } else {
+                        Image(name)
+                            .resizable()
+                            .scaledToFill()
+                    }
                 }
             }
             .clipped()

@@ -17,6 +17,7 @@ struct VideoCell: View {
     @EnvironmentObject private var loc: Localizer
     @State private var bursts: [HeartBurst] = []
     @State private var showComments: Bool = false
+    @State private var showOptions: Bool = false
 
     var body: some View {
         ZStack {
@@ -36,6 +37,13 @@ struct VideoCell: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Theme.surface)
                 .presentationCornerRadius(18)
+                .flickoEnvironment(store: store, localizer: loc)
+        }
+        .sheet(isPresented: $showOptions) {
+            VideoOptionsSheet(video: video)
+                .presentationDetents([.height(300)])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Theme.surface)
                 .flickoEnvironment(store: store, localizer: loc)
         }
     }
@@ -58,6 +66,7 @@ struct VideoCell: View {
                 video: video,
                 isPlaying: isPlaying,
                 onComment: { showComments = true },
+                onMore: { showOptions = true },
                 onOpenProfile: onOpenProfile
             )
         }

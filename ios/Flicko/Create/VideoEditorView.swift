@@ -1,0 +1,273 @@
+import SwiftUI
+import AVFoundation
+
+/// ตัดต่อพื้นฐาน: เลือกช่วงเริ่ม/จบ, ใส่แคปชัน แล้วโพสต์ (บีบไฟล์ + อัปโหลด)
+struct VideoEditorView: View {
+    let source: EditorSource
+    let onBack: () -> Void
+    let onPosted: () -> Void
+
+    @EnvironmentObject private var store: AppStore
+    @EnvironmentObject private var loc: Localizer
+
+    @State private var player: AVPlayer? = nil
+    @State private var start: Double = 0
+    @State private var end: Double = 1
+    @State private var caption: String = ""
+    @State private var stageKey: String? = nil
+    @State private var errorKey: String? = nil
+    @FocusState private var captionFocused: Bool
+
+    private static let captionLimit: Int = 300
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            preview
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    trimSection
+                    captionSection
+                    if let errorKey = errorKey {
+                        Text(loc.t(errorKey))
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Theme.brand)
+                    }
+                    PrimaryButton(
+                        title: loc.t(stageKey ?? "editor.post"),
+                        isBusy: stageKey != nil,
+                        isEnabled: stageKey == nil && end - start >= CameraRecorder.minDuration,
+                        action: post
+                    )
+                    Text(loc.t("editor.rules"))
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textTertiary)
+                }
+                .padding(16)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .background(Color.black.ignoresSafeArea())
+        .onAppear(perform: setUp)
+        .onDisappear {
+            player?.pause()
+            player = nil
+        }
+        .task {
+            await loopWithinRange()
+        }
+        .disabled(stageKey != nil)
+    }
+
+    private var header: some View {
+        HStack {
+            Button(action: onBack) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(loc.t("common.back")))
+            Spacer()
+            Text(loc.t("editor.title"))
+                .font(.system(size: 17, weight: .semibold))
+            Spacer()
+            Color.clear.frame(width: 44, height: 44)
+        }
+        .padding(.horizontal, 8)
+    }
+
+    private var preview: some View {
+        ZStack {
+            Color.black
+            PlayerLayerView(player: player)
+        }
+        .aspectRatio(9.0 / 16.0, contentMode: .fit)
+        .frame(maxHeight: 360)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.top, 4)
+    }
+
+    // MARK: - Trim
+
+    private var maxEnd: Double {
+        source.duration
+    }
+
+    private var trimSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(loc.t("editor.trim"))
+                    .font(.system(size: 15, weight: .semibold))
+                Spacer()
+                Text(loc.format("editor.length", String(format: "%.1f", end - start)))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            labeledSlider(title: loc.t("editor.start"), value: $start, range: 0...max(0.01, maxEnd - CameraRecorder.minDuration))
+            labeledSlider(title: loc.t("editor.end"), value: $end, range: min(CameraRecorder.minDuration, maxEnd)...max(CameraRecorder.minDuration, maxEnd))
+            Color.clear.frame(height: 0)
+                .onChange(of: start) { _, newValue in startChanged(newValue) }
+                .onChange(of: end) { _, newValue in endChanged(newValue) }
+            if source.duration > CameraRecorder.maxDuration {
+                Text(loc.t("editor.maxHint"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textTertiary)
+            }
+        }
+    }
+
+    private func labeledSlider(title: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
+        HStack(spacing: 10) {
+            Text(title)
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: 56, alignment: .leading)
+            Slider(value: value, in: range)
+                .tint(Theme.brand)
+            Text(String(format: "%.1fs", value.wrappedValue))
+                .font(.system(size: 12, weight: .medium).monospacedDigit())
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: 48, alignment: .trailing)
+        }
+    }
+
+    /// บังคับช่วงให้อยู่ระหว่าง 1–60 วินาที เมื่อเลื่อนตัวเลื่อนจุดเริ่ม
+    private func startChanged(_ newValue: Double) {
+        let limited: Double = min(newValue, end - CameraRecorder.minDuration)
+        if limited != newValue {
+            start = limited
+            return
+        }
+        if end - start > CameraRecorder.maxDuration {
+            end = start + CameraRecorder.maxDuration
+        }
+        seek(to: start)
+    }
+
+    /// บังคับช่วงให้อยู่ระหว่าง 1–60 วินาที เมื่อเลื่อนตัวเลื่อนจุดจบ
+    private func endChanged(_ newValue: Double) {
+        let limited: Double = max(newValue, start + CameraRecorder.minDuration)
+        if limited != newValue {
+            end = limited
+            return
+        }
+        if end - start > CameraRecorder.maxDuration {
+            start = end - CameraRecorder.maxDuration
+        }
+        seek(to: max(start, end - 1.5))
+    }
+
+    // MARK: - Caption
+
+    private var captionSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(loc.t("editor.caption"))
+                .font(.system(size: 15, weight: .semibold))
+            TextField(loc.t("editor.captionPlaceholder"), text: $caption, axis: .vertical)
+                .lineLimit(3...6)
+                .focused($captionFocused)
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surfaceRaised))
+                .onChange(of: caption) { _, newValue in
+                    if newValue.count > VideoEditorView.captionLimit {
+                        caption = String(newValue.prefix(VideoEditorView.captionLimit))
+                    }
+                }
+            HStack {
+                Button {
+                    caption += caption.isEmpty || caption.hasSuffix(" ") ? "#" : " #"
+                    captionFocused = true
+                } label: {
+                    Label(loc.t("editor.hashtag"), systemImage: "number")
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                .buttonStyle(.bordered)
+                .tint(Color.white)
+                Spacer()
+                Text("\(caption.count)/\(VideoEditorView.captionLimit)")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textTertiary)
+            }
+        }
+    }
+
+    // MARK: - Playback
+
+    private func setUp() {
+        if player == nil {
+            let item = AVPlayerItem(asset: source.asset)
+            let newPlayer = AVPlayer(playerItem: item)
+            newPlayer.isMuted = false
+            player = newPlayer
+            end = min(source.duration, CameraRecorder.maxDuration)
+            start = 0
+            newPlayer.play()
+        }
+    }
+
+    private func seek(to seconds: Double) {
+        player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+    }
+
+    /// เล่นวนเฉพาะช่วงที่เลือก
+    private func loopWithinRange() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            guard let player = player else { continue }
+            let now: Double = player.currentTime().seconds
+            if now.isFinite && (now >= end || now < start - 0.25) {
+                seek(to: start)
+                if stageKey == nil {
+                    player.play()
+                }
+            }
+        }
+    }
+
+    // MARK: - Post
+
+    private func post() {
+        captionFocused = false
+        errorKey = nil
+        player?.pause()
+        stageKey = "editor.stage.compressing"
+        let trimmedStart: Double = start
+        let trimmedEnd: Double = end
+        let text: String = caption.trimmingCharacters(in: .whitespacesAndNewlines)
+        Task {
+            do {
+                let file: URL = try await VideoProcessing.exportForUpload(source, start: trimmedStart, end: trimmedEnd)
+                let cover: Data? = await VideoProcessing.coverJPEG(from: file, at: 0.3)
+                try await store.postVideo(fileURL: file, cover: cover, caption: text) { stage in
+                    switch stage {
+                    case .uploadingVideo: stageKey = "editor.stage.uploading"
+                    case .uploadingCover: stageKey = "editor.stage.cover"
+                    case .publishing: stageKey = "editor.stage.publishing"
+                    }
+                }
+                try? FileManager.default.removeItem(at: file)
+                store.toastKey = "editor.posted"
+                stageKey = nil
+                onPosted()
+            } catch let error as VideoProcessingError {
+                stageKey = nil
+                if case .tooLarge = error {
+                    errorKey = "editor.error.tooLarge"
+                } else {
+                    errorKey = "create.prepareFailed"
+                }
+                player?.play()
+            } catch let error as APIError {
+                stageKey = nil
+                errorKey = AuthService.errorKey(for: error) == "error.network" ? "error.network" : "editor.error.upload"
+                player?.play()
+            } catch {
+                stageKey = nil
+                errorKey = "editor.error.upload"
+                player?.play()
+            }
+        }
+    }
+}

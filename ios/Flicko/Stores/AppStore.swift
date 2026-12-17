@@ -417,6 +417,155 @@ final class AppStore: ObservableObject {
         }
     }
 
+    // MARK: - Posting (เฟส 3)
+
+    enum PostStage: Equatable {
+        case uploadingVideo
+        case uploadingCover
+        case publishing
+    }
+
+    /// อัปโหลดคลิป (ไฟล์ mp4 ที่บีบแล้ว) + รูปปก แล้วสร้างแถวใน videos
+    func postVideo(fileURL: URL, cover: Data?, caption: String, onStage: (PostStage) -> Void) async throws {
+        guard !myID.isEmpty else { throw APIError.notSignedIn }
+        let folder: String = myID.lowercased()
+        let name: String = UUID().uuidString.lowercased()
+        let videoPath: String = "\(folder)/\(name).mp4"
+        let coverPath: String = "\(folder)/\(name).jpg"
+
+        onStage(.uploadingVideo)
+        let videoData: Data = try Data(contentsOf: fileURL)
+        try await api.upload(bucket: "videos", path: videoPath, data: videoData, contentType: "video/mp4")
+        let videoURL: String = try await api.publicURL(bucket: "videos", path: videoPath)
+
+        var coverURL: String? = nil
+        if let cover = cover {
+            onStage(.uploadingCover)
+            try await api.upload(bucket: "videos", path: coverPath, data: cover, contentType: "image/jpeg")
+            coverURL = try await api.publicURL(bucket: "videos", path: coverPath)
+        }
+
+        onStage(.publishing)
+        var row: [String: Any] = [
+            "author_id": myID,
+            "video_url": videoURL,
+            "caption": String(caption.prefix(2200)),
+            "sound_title": "original sound",
+            "sound_artist": me.username,
+            "sound_hue": Double.random(in: 0.0..<1.0)
+        ]
+        if let coverURL = coverURL {
+            row["thumbnail_url"] = coverURL
+        }
+        do {
+            try await api.insert("videos", body: JSONBody.make(row))
+        } catch {
+            // สร้างแถวไม่สำเร็จ: ลบไฟล์ที่อัปไปแล้วทิ้ง
+            try? await api.removeObjects(bucket: "videos", paths: [videoPath, coverPath])
+            throw error
+        }
+        await refreshFeeds()
+        await loadProfile(myID)
+    }
+
+    func deleteVideo(_ video: Video) async -> Bool {
+        do {
+            try await api.delete("videos", [Q.eq("id", video.id), Q.eq("author_id", myID)])
+            var paths: [String] = []
+            if let path = SupabaseAPI.storagePath(fromPublicURL: video.videoURL, bucket: "videos") {
+                paths.append(path)
+            }
+            if let thumb = video.thumbnailName, let path = SupabaseAPI.storagePath(fromPublicURL: thumb, bucket: "videos") {
+                paths.append(path)
+            }
+            try? await api.removeObjects(bucket: "videos", paths: paths)
+            removeVideoLocally(video.id)
+            toastKey = "safety.deleted"
+            return true
+        } catch {
+            toastKey = "error.actionFailed"
+            return false
+        }
+    }
+
+    // MARK: - Safety (เฟส 3)
+
+    static let reportReasons: [String] = ["spam", "nudity", "violence", "harassment", "hate", "minor_safety", "self_harm", "other"]
+
+    func report(videoID: String?, userID: String?, commentID: String?, reason: String, details: String) async -> Bool {
+        var row: [String: Any] = ["reason": reason, "details": String(details.prefix(500))]
+        if let videoID = videoID { row["video_id"] = videoID }
+        if let userID = userID { row["reported_user_id"] = userID }
+        if let commentID = commentID { row["comment_id"] = commentID }
+        do {
+            try await api.insert("reports", body: JSONBody.make(row))
+            toastKey = "safety.reportThanks"
+            return true
+        } catch {
+            toastKey = "error.actionFailed"
+            return false
+        }
+    }
+
+    func hideVideo(_ videoID: String) async {
+        removeVideoLocally(videoID)
+        do {
+            try await api.insert("hidden_videos", body: JSONBody.make(["video_id": videoID]))
+            toastKey = "safety.hidden"
+        } catch {
+            toastKey = "error.actionFailed"
+        }
+    }
+
+    func isBlocked(_ userID: String) -> Bool {
+        users[userID]?.blockedByMe ?? false
+    }
+
+    func setBlocked(_ userID: String, _ blocked: Bool) async -> Bool {
+        guard userID != myID, !userID.isEmpty else { return false }
+        do {
+            if blocked {
+                try await api.insert("blocks", body: JSONBody.make(["blocked_id": userID]))
+                // เลิกติดตามกันอัตโนมัติ
+                try? await api.delete("follows", [Q.eq("follower_id", myID), Q.eq("followee_id", userID)])
+                toastKey = "safety.blocked"
+            } else {
+                try await api.delete("blocks", [Q.eq("blocker_id", myID), Q.eq("blocked_id", userID)])
+                toastKey = "safety.unblocked"
+            }
+            followOverride[userID] = nil
+            if var profile = users[userID] {
+                profile.blockedByMe = blocked
+                if blocked { profile.followedByMe = false }
+                users[userID] = profile
+            }
+            if blocked {
+                let theirVideos: [String] = videosByID.values.filter { $0.authorID == userID }.map { $0.id }
+                for id in theirVideos {
+                    removeVideoLocally(id)
+                }
+                profileVideoIDs[userID] = []
+            }
+            await refreshFeeds()
+            return true
+        } catch {
+            toastKey = "error.actionFailed"
+            return false
+        }
+    }
+
+    private func removeVideoLocally(_ videoID: String) {
+        forYouIDs.removeAll { $0 == videoID }
+        followingFeedIDs.removeAll { $0 == videoID }
+        popularIDs.removeAll { $0 == videoID }
+        likedIDs.removeAll { $0 == videoID }
+        savedIDs.removeAll { $0 == videoID }
+        for (owner, ids) in profileVideoIDs where ids.contains(videoID) {
+            profileVideoIDs[owner] = ids.filter { $0 != videoID }
+        }
+        videosByID[videoID] = nil
+    }
+
     // MARK: - Discover
 
     func hashtagStats() -> [HashtagStat] {

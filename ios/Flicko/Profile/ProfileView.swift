@@ -18,6 +18,8 @@ struct ProfileView: View {
     @State private var feedLaunch: FeedLaunch? = nil
     @State private var showEdit: Bool = false
     @State private var showSettings: Bool = false
+    @State private var reportTarget: ReportTarget? = nil
+    @State private var confirmBlock: Bool = false
 
     private var isMe: Bool { userID == store.myID }
 
@@ -62,6 +64,32 @@ struct ProfileView: View {
                     }
                     .accessibilityLabel(Text(loc.t("settings.title")))
                 }
+            } else {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button {
+                            reportTarget = ReportTarget(videoID: nil, userID: userID, commentID: nil)
+                        } label: {
+                            Label(loc.t("safety.reportUser"), systemImage: "flag")
+                        }
+                        if store.isBlocked(userID) {
+                            Button {
+                                Task { _ = await store.setBlocked(userID, false) }
+                            } label: {
+                                Label(loc.t("safety.unblock"), systemImage: "hand.raised.slash")
+                            }
+                        } else {
+                            Button(role: .destructive) {
+                                confirmBlock = true
+                            } label: {
+                                Label(loc.t("safety.block"), systemImage: "hand.raised")
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                    }
+                    .accessibilityLabel(Text(loc.t("safety.options")))
+                }
             }
         }
         .sheet(isPresented: $showEdit) {
@@ -72,6 +100,22 @@ struct ProfileView: View {
             SettingsView()
                 .flickoEnvironment(store: store, localizer: loc)
                 .environmentObject(auth)
+        }
+        .sheet(item: $reportTarget) { target in
+            ReportSheet(target: target, onDone: {})
+                .flickoEnvironment(store: store, localizer: loc)
+        }
+        .confirmationDialog(
+            loc.format("safety.blockConfirm", profile?.username ?? ""),
+            isPresented: $confirmBlock,
+            titleVisibility: .visible
+        ) {
+            Button(loc.t("safety.block"), role: .destructive) {
+                Task { _ = await store.setBlocked(userID, true) }
+            }
+            Button(loc.t("common.cancel"), role: .cancel) {}
+        } message: {
+            Text(loc.t("safety.blockExplain"))
         }
         .fullScreenCover(item: $feedLaunch) { launch in
             FeedCover(launch: launch)
@@ -225,7 +269,23 @@ struct ProfileView: View {
     @ViewBuilder
     private var grid: some View {
         let items: [Video] = gridVideos
-        if items.isEmpty {
+        if !isMe && store.isBlocked(userID) {
+            VStack(spacing: 12) {
+                Image(systemName: "hand.raised.fill")
+                    .font(.system(size: 34))
+                    .foregroundStyle(Theme.textTertiary)
+                Text(loc.t("safety.blockedProfile"))
+                    .font(.system(size: 15, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                Button(loc.t("safety.unblock")) {
+                    Task { _ = await store.setBlocked(userID, false) }
+                }
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.brand)
+            }
+            .padding(.top, 56)
+            .padding(.horizontal, 32)
+        } else if items.isEmpty {
             VStack(spacing: 10) {
                 Image(systemName: tab == .videos ? "video.badge.plus" : icon(for: tab))
                     .font(.system(size: 34))
