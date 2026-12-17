@@ -43,7 +43,8 @@ struct ActionColumn: View {
                 onOpenProfile?(video.authorID)
             } label: {
                 AvatarView(user: store.user(video.authorID), size: 50)
-                    .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
+                    .padding(3)
+                    .overlay(Circle().stroke(Color.white, lineWidth: 2))
             }
             .buttonStyle(.plain)
 
@@ -58,6 +59,7 @@ struct ActionColumn: View {
                         .foregroundStyle(Color.white)
                         .frame(width: 22, height: 22)
                         .background(Circle().fill(Theme.brand))
+                        .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
                 }
                 .buttonStyle(.plain)
                 .offset(y: 11)
@@ -76,7 +78,7 @@ struct ActionColumn: View {
             store.toggleLike(video.id)
         } label: {
             ActionLabel(
-                systemName: "heart.fill",
+                systemName: liked ? "heart.fill" : "heart",
                 text: CountFormatter.compact(store.likeCount(video)),
                 tint: liked ? Theme.brand : Color.white,
                 bounceValue: liked
@@ -89,7 +91,7 @@ struct ActionColumn: View {
     private var commentButton: some View {
         Button(action: onComment) {
             ActionLabel(
-                systemName: "ellipsis.bubble.fill",
+                systemName: "ellipsis.bubble",
                 text: CountFormatter.compact(store.commentCount(video)),
                 tint: Color.white,
                 bounceValue: false
@@ -105,7 +107,7 @@ struct ActionColumn: View {
             store.toggleSave(video.id)
         } label: {
             ActionLabel(
-                systemName: "bookmark.fill",
+                systemName: saved ? "bookmark.fill" : "bookmark",
                 text: CountFormatter.compact(store.saveCount(video)),
                 tint: saved ? Theme.saved : Color.white,
                 bounceValue: saved
@@ -123,7 +125,7 @@ struct ActionColumn: View {
     private var shareButton: some View {
         ShareLink(item: shareText) {
             ActionLabel(
-                systemName: "arrowshape.turn.up.right.fill",
+                systemName: "arrowshape.turn.up.right",
                 text: CountFormatter.compact(video.shareCount),
                 tint: Color.white,
                 bounceValue: false
@@ -158,7 +160,7 @@ struct ActionLabel: View {
     var body: some View {
         VStack(spacing: 4) {
             Image(systemName: systemName)
-                .font(.system(size: 32, weight: .regular))
+                .font(.system(size: 30, weight: .light))
                 .foregroundStyle(tint)
                 .symbolEffect(.bounce, value: bounceValue)
                 .shadow(color: Color.black.opacity(0.3), radius: 3, x: 0, y: 1)
@@ -194,31 +196,24 @@ struct SpinningDisc: View {
         hue
     }
 
+    /// แผ่นเพลง: วงกลมสีแบรนด์ ขอบขาว โน้ตดนตรีตรงกลาง
     private var disc: some View {
-        let second: Double = (coverHue + 0.15).truncatingRemainder(dividingBy: 1.0)
-        let cover = LinearGradient(
-            colors: [Color(hue: coverHue, saturation: 0.7, brightness: 0.95), Color(hue: second, saturation: 0.8, brightness: 0.7)],
+        let second: Double = (coverHue + 0.08).truncatingRemainder(dividingBy: 1.0)
+        let tint = LinearGradient(
+            colors: [Theme.brand, Color(hue: second, saturation: 0.45, brightness: 0.95)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
-        let vinyl = AngularGradient(
-            colors: [Color(white: 0.1), Color(white: 0.3), Color(white: 0.1), Color(white: 0.26), Color(white: 0.1)],
-            center: .center,
-            startAngle: .degrees(0),
-            endAngle: .degrees(360)
-        )
         return ZStack {
-            Circle().fill(vinyl)
             Circle()
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
-                .padding(7)
+                .fill(Theme.surface)
             Circle()
-                .fill(cover)
-                .frame(width: 24, height: 24)
+                .fill(tint)
+                .padding(5)
             Image(systemName: "music.note")
-                .font(.system(size: 10, weight: .bold))
+                .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(Color.white)
         }
-        .frame(width: 46, height: 46)
+        .overlay(Circle().stroke(Color.white, lineWidth: 2))
     }
 }

@@ -43,9 +43,7 @@ struct VideoInfoView: View {
                 Text("@" + (author?.username ?? ""))
                     .font(.system(size: 16, weight: .bold))
                 if author?.isVerified == true {
-                    Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.brandSecondary)
+                    VerifiedBadge(size: 14)
                 }
             }
         }

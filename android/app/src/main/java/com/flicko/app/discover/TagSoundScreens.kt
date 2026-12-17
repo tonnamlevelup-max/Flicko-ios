@@ -129,7 +129,7 @@ private fun CollectionScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(FlickoColors.Background),
     ) {
         SimpleTopBar(title = title, onBack = onBack, backDescription = stringResource(R.string.common_back))
         LazyVerticalGrid(

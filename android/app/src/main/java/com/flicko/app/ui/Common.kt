@@ -45,7 +45,7 @@ fun SimpleTopBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color.Black)
+            .background(FlickoColors.Background)
             .statusBarsPadding()
             .height(52.dp),
     ) {

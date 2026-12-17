@@ -1,5 +1,12 @@
 package com.flicko.app
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -160,7 +167,7 @@ fun FlickoApp(store: AppStore, inbox: InboxStore) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black),
+                .background(FlickoColors.Background),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.weight(1f)) {
@@ -199,13 +206,21 @@ fun FlickoApp(store: AppStore, inbox: InboxStore) {
                     onCreate = { push(Route.Create) },
                 )
             }
+            // ปุ่มสร้างคลิปวงกลมนูนขึ้นมาจากกลางแถบล่าง (วางทับนอกแถบ จะได้แตะได้ทั้งปุ่ม)
+            RaisedCreateButton(
+                onClick = { push(Route.Create) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 18.dp),
+            )
 
             // หน้าซ้อน: แสดงเฉพาะหน้าบนสุด และกันไม่ให้แตะทะลุลงไป
             stack.lastOrNull()?.let { route ->
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black)
+                        .background(FlickoColors.Background)
                         .blockTouchesBelow(),
                 ) {
                     RouteScreen(
@@ -229,7 +244,7 @@ fun FlickoRoot(auth: AuthService, store: AppStore, inbox: InboxStore) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black),
+                .background(FlickoColors.Background),
         ) {
             val signedIn = auth.phase == AuthPhase.SignedIn
             LaunchedEffect(signedIn) {
@@ -371,7 +386,7 @@ private fun BottomBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color.Black)
+            .background(FlickoColors.Surface)
             .navigationBarsPadding(),
     ) {
         HorizontalDivider(color = FlickoColors.Divider, thickness = 0.5.dp)
@@ -383,10 +398,9 @@ private fun BottomBar(
         ) {
             TabItem(AppTab.Home, selected, Icons.Filled.Home, Icons.Outlined.Home, stringResource(R.string.tab_home), onSelect, Modifier.weight(1f))
             TabItem(AppTab.Discover, selected, Icons.Filled.Search, Icons.Outlined.Search, stringResource(R.string.tab_discover), onSelect, Modifier.weight(1f))
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
-                CreateButton(onCreate)
-            }
-            TabItem(AppTab.Inbox, selected, Icons.Filled.Inbox, Icons.Outlined.Inbox, stringResource(R.string.tab_inbox), onSelect, Modifier.weight(1f), badge = inboxBadge)
+            // ช่องว่างตรงกลาง: ปุ่มสร้างคลิปวางทับจากด้านนอก (RaisedCreateButton)
+            Spacer(modifier = Modifier.weight(1f))
+            TabItem(AppTab.Inbox, selected, Icons.Filled.Email, Icons.Outlined.Email, stringResource(R.string.tab_inbox), onSelect, Modifier.weight(1f), badge = inboxBadge)
             TabItem(AppTab.Profile, selected, Icons.Filled.Person, Icons.Outlined.Person, stringResource(R.string.tab_profile), onSelect, Modifier.weight(1f))
         }
     }
@@ -404,7 +418,7 @@ private fun TabItem(
     badge: Int = 0,
 ) {
     val isSelected = tab == selected
-    val color = if (isSelected) Color.White else Color.White.copy(alpha = 0.55f)
+    val color = if (isSelected) Color.White else Color.White.copy(alpha = 0.5f)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier.clickable(
@@ -434,32 +448,59 @@ private fun TabItem(
                 )
             }
         }
-        Text(
-            text = title,
-            color = color,
-            fontSize = 10.sp,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
+        // แบบเดียวกับดีไซน์: ไอคอนอย่างเดียว + ขีดสีแบรนด์ใต้แท็บที่เลือก
+        Box(
+            modifier = Modifier
+                .padding(top = 5.dp)
+                .size(width = 16.dp, height = 3.dp)
+                .clip(RoundedCornerShape(50))
+                .background(if (isSelected) FlickoColors.Brand else Color.Transparent)
+                .semantics { contentDescription = title },
         )
     }
 }
 
-/** ปุ่ม + สร้างคลิป สไตล์ของ Flicko (ไล่สีแบรนด์) */
+/** ปุ่ม + สร้างคลิป: วงกลมขอบไล่สี ม่วงอมฟ้า → ฟ้า นูนออกจากแถบล่าง */
 @Composable
-private fun CreateButton(onClick: () -> Unit) {
+private fun RaisedCreateButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(width = 48.dp, height = 32.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(FlickoColors.BrandGradient)
-            .clickable(onClick = onClick),
+        modifier = modifier
+            .size(76.dp)
+            .clip(CircleShape)
+            .background(FlickoColors.Surface)
+            .border(0.5.dp, FlickoColors.Divider, CircleShape),
     ) {
-        Icon(
-            imageVector = Icons.Filled.Add,
-            contentDescription = stringResource(R.string.create_title),
-            tint = Color.White,
-            modifier = Modifier.size(22.dp),
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(62.dp)
+                .clip(CircleShape)
+                .background(FlickoColors.BrandGradient)
+                .clickable(onClick = onClick),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(50.dp)
+                    .clip(CircleShape)
+                    .background(FlickoColors.Surface),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(Color.White),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.create_title),
+                        tint = FlickoColors.Surface,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
     }
 }

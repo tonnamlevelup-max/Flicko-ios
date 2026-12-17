@@ -79,7 +79,7 @@ struct SplashView: View {
                 .tint(Color.white)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black)
+        .background(Theme.background)
     }
 }
 
@@ -273,7 +273,7 @@ struct SignInView: View {
             .padding(.bottom, 32)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Color.black)
+        .background(Theme.background)
     }
 
     private var modePicker: some View {
@@ -418,7 +418,7 @@ struct CheckEmailView: View {
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black)
+        .background(Theme.background)
     }
 }
 
@@ -487,7 +487,7 @@ struct OnboardingView: View {
             .padding(.horizontal, 24)
             .padding(.bottom, 32)
         }
-        .background(Color.black)
+        .background(Theme.background)
         .onAppear {
             guard !prefilled else { return }
             prefilled = true
@@ -530,6 +530,6 @@ struct ServerSetupView: View {
             }
             .padding(.horizontal, 24)
         }
-        .background(Color.black)
+        .background(Theme.background)
     }
 }

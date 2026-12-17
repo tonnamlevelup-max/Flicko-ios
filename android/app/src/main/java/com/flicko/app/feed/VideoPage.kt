@@ -1,5 +1,9 @@
 package com.flicko.app.feed
 
+import androidx.compose.material.icons.automirrored.outlined.Reply
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -330,7 +334,7 @@ private fun VideoInfo(video: Video, onOpenProfile: ((String) -> Unit)?, modifier
                 Icon(
                     imageVector = Icons.Filled.Verified,
                     contentDescription = null,
-                    tint = FlickoColors.BrandSecondary,
+                    tint = FlickoColors.Verified,
                     modifier = Modifier.padding(start = 4.dp).size(14.dp),
                 )
             }
@@ -417,7 +421,8 @@ private fun ActionColumn(
                 user = store.user(video.authorId),
                 size = 50.dp,
                 modifier = Modifier
-                    .border(1.5.dp, Color.White, CircleShape)
+                    .border(2.dp, Color.White, CircleShape)
+                    .padding(3.dp)
                     .clickable { onOpenProfile?.invoke(video.authorId) },
             )
             androidx.compose.animation.AnimatedVisibility(
@@ -432,6 +437,7 @@ private fun ActionColumn(
                         .size(22.dp)
                         .clip(CircleShape)
                         .background(FlickoColors.Brand)
+                        .border(1.5.dp, Color.White, CircleShape)
                         .clickable { store.toggleFollow(video.authorId) },
                 ) {
                     Icon(
@@ -445,7 +451,7 @@ private fun ActionColumn(
         }
 
         ActionButton(
-            icon = Icons.Filled.Favorite,
+            icon = if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
             label = CountFormatter.compact(store.likeCount(video)),
             tint = if (liked) FlickoColors.Brand else Color.White,
             bounceKey = liked,
@@ -453,7 +459,7 @@ private fun ActionColumn(
             onClick = { store.toggleLike(video.id) },
         )
         ActionButton(
-            icon = Icons.Filled.ChatBubble,
+            icon = Icons.Outlined.ChatBubbleOutline,
             label = CountFormatter.compact(store.commentCount(video.id)),
             tint = Color.White,
             bounceKey = false,
@@ -461,7 +467,7 @@ private fun ActionColumn(
             onClick = onComment,
         )
         ActionButton(
-            icon = Icons.Filled.Bookmark,
+            icon = if (saved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
             label = CountFormatter.compact(store.saveCount(video)),
             tint = if (saved) FlickoColors.Saved else Color.White,
             bounceKey = saved,
@@ -469,7 +475,8 @@ private fun ActionColumn(
             onClick = { store.toggleSave(video.id) },
         )
         ActionButton(
-            icon = Icons.Filled.Share,
+            icon = Icons.AutoMirrored.Outlined.Reply,
+            mirrored = true,
             label = CountFormatter.compact(video.shareCount),
             tint = Color.White,
             bounceKey = false,
@@ -514,6 +521,7 @@ private fun ActionButton(
     bounceKey: Boolean,
     contentDescription: String,
     onClick: () -> Unit,
+    mirrored: Boolean = false,
 ) {
     val bounce = remember { Animatable(1f) }
     var firstRun by remember { mutableStateOf(true) }
@@ -540,8 +548,8 @@ private fun ActionButton(
             contentDescription = contentDescription,
             tint = tint,
             modifier = Modifier
-                .size(34.dp)
-                .scale(bounce.value),
+                .size(32.dp)
+                .scale(scaleX = if (mirrored) -bounce.value else bounce.value, scaleY = bounce.value),
         )
         Text(
             text = label,
@@ -566,11 +574,9 @@ private fun SpinningDisc(hue: Float, isSpinning: Boolean) {
             }
         }
     }
-    val cover = Brush.linearGradient(
-        listOf(Color.hsv(hue * 360f, 0.7f, 0.95f), Color.hsv(((hue + 0.15f) % 1f) * 360f, 0.8f, 0.7f)),
-    )
-    val vinyl = Brush.sweepGradient(
-        listOf(Color(0xFF1A1A1A), Color(0xFF4A4A4A), Color(0xFF1A1A1A), Color(0xFF424242), Color(0xFF1A1A1A)),
+    // แผ่นเพลง: วงกลมสีแบรนด์ ขอบขาว โน้ตดนตรีตรงกลาง
+    val tint = Brush.linearGradient(
+        listOf(FlickoColors.Brand, Color.hsv(((hue + 0.08f) % 1f) * 360f, 0.45f, 0.95f)),
     )
     Box(
         contentAlignment = Alignment.Center,
@@ -579,22 +585,18 @@ private fun SpinningDisc(hue: Float, isSpinning: Boolean) {
             .size(46.dp)
             .rotate(rotation.value)
             .clip(CircleShape)
-            .background(vinyl),
+            .background(FlickoColors.Surface)
+            .border(2.dp, Color.White, CircleShape)
+            .padding(5.dp)
+            .clip(CircleShape)
+            .background(tint),
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(cover),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.MusicNote,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(11.dp),
-            )
-        }
+        Icon(
+            imageVector = Icons.Filled.MusicNote,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 

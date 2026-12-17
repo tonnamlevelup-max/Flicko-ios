@@ -30,7 +30,7 @@ struct DiscoverView: View {
             .task(id: trimmedQuery) {
                 await runSearch()
             }
-            .background(Color.black)
+            .background(Theme.background)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ProfileRoute.self) { route in
                 ProfileView(userID: route.userID)
@@ -245,9 +245,7 @@ struct UserResultRow: View {
                             Text(user.username)
                                 .font(.system(size: 15, weight: .semibold))
                             if user.isVerified {
-                                Image(systemName: "checkmark.seal.fill")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(Theme.brandSecondary)
+                                VerifiedBadge(size: 13)
                             }
                         }
                         Text(user.displayName + " · " + loc.format("discover.followerCount", CountFormatter.compact(store.followerCount(user.id))))

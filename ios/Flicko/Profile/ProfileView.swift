@@ -43,7 +43,7 @@ struct ProfileView: View {
                 grid
             }
         }
-        .background(Color.black)
+        .background(Theme.background)
         .refreshable {
             await reload()
         }
@@ -350,9 +350,7 @@ struct ProfileHeader: View {
                 Text("@" + (store.user(userID)?.username ?? ""))
                     .font(.system(size: 17, weight: .semibold))
                 if store.user(userID)?.isVerified == true {
-                    Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Theme.brandSecondary)
+                    VerifiedBadge(size: 16)
                 }
             }
             HStack(spacing: 0) {

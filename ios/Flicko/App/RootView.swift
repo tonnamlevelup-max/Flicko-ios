@@ -42,7 +42,7 @@ struct RootView: View {
             }
             BottomTabBar(selection: $tab, onCreate: { showCreate = true })
         }
-        .background(Color.black.ignoresSafeArea())
+        .background(Theme.background.ignoresSafeArea())
         .fullScreenCover(isPresented: $showCreate) {
             CreateView()
                 .flickoEnvironment(store: store, localizer: loc)
@@ -65,18 +65,33 @@ struct BottomTabBar: View {
         HStack(spacing: 0) {
             item(.home, icon: "house", selectedIcon: "house.fill", title: loc.t("tab.home"))
             item(.discover, icon: "magnifyingglass", selectedIcon: "magnifyingglass", title: loc.t("tab.discover"))
-            CreateButton(action: onCreate)
-                .frame(maxWidth: .infinity)
-            item(.inbox, icon: "tray", selectedIcon: "tray.fill", title: loc.t("tab.inbox"), badge: inbox.badgeCount)
+            Color.clear
+                .frame(maxWidth: .infinity, maxHeight: 1)
+            item(.inbox, icon: "envelope", selectedIcon: "envelope.fill", title: loc.t("tab.inbox"), badge: inbox.badgeCount)
             item(.profile, icon: "person", selectedIcon: "person.fill", title: loc.t("tab.profile"))
         }
-        .padding(.top, 7)
-        .padding(.bottom, 3)
-        .background(Color.black.ignoresSafeArea(edges: .bottom))
+        .padding(.top, 10)
+        .padding(.bottom, 4)
+        .background(Theme.surface.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) {
             Rectangle()
                 .fill(Theme.divider)
                 .frame(height: 0.5)
+        }
+        .overlay(alignment: .top) {
+            // ปุ่มสร้างคลิปวงกลมนูนขึ้นมาจากแถบ (มีรอยเว้ารอบปุ่ม)
+            ZStack {
+                Circle()
+                    .fill(Theme.surface)
+                    .frame(width: 78, height: 78)
+                    .overlay(
+                        Circle()
+                            .trim(from: 0.5, to: 1.0)
+                            .stroke(Theme.divider, lineWidth: 0.5)
+                    )
+                CreateButton(action: onCreate)
+            }
+            .offset(y: -30)
         }
     }
 
@@ -85,10 +100,10 @@ struct BottomTabBar: View {
         return Button {
             selection = tab
         } label: {
-            VStack(spacing: 3) {
+            VStack(spacing: 4) {
                 Image(systemName: selected ? selectedIcon : icon)
-                    .font(.system(size: 21, weight: selected ? .semibold : .regular))
-                    .frame(height: 24)
+                    .font(.system(size: 22, weight: selected ? .semibold : .light))
+                    .frame(height: 26)
                     .overlay(alignment: .topTrailing) {
                         if badge > 0 {
                             Text(badge > 99 ? "99+" : "\(badge)")
@@ -100,20 +115,20 @@ struct BottomTabBar: View {
                                 .offset(x: 12, y: -6)
                         }
                     }
-                Text(title)
-                    .font(.system(size: 10, weight: selected ? .semibold : .regular))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                Capsule()
+                    .fill(selected ? Theme.brand : Color.clear)
+                    .frame(width: 16, height: 3)
             }
-            .foregroundStyle(selected ? Color.white : Color.white.opacity(0.55))
+            .foregroundStyle(selected ? Color.white : Color.white.opacity(0.5))
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
     }
 }
 
-/// ปุ่ม + สร้างคลิป สไตล์ของ Flicko (ไล่สีแบรนด์)
+/// ปุ่ม + สร้างคลิป: วงกลมขอบไล่สี ม่วงอมฟ้า → ฟ้า
 struct CreateButton: View {
     let action: () -> Void
 
@@ -121,14 +136,21 @@ struct CreateButton: View {
 
     var body: some View {
         Button(action: action) {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Theme.brandGradient)
-                .frame(width: 48, height: 32)
-                .overlay {
-                    Image(systemName: "plus")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(Color.white)
-                }
+            ZStack {
+                Circle()
+                    .fill(Theme.brandGradient)
+                    .frame(width: 62, height: 62)
+                    .shadow(color: Theme.brand.opacity(0.45), radius: 10, x: 0, y: 4)
+                Circle()
+                    .fill(Theme.surface)
+                    .frame(width: 50, height: 50)
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: 26, height: 26)
+                Image(systemName: "plus")
+                    .font(.system(size: 15, weight: .heavy))
+                    .foregroundStyle(Theme.surface)
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(loc.t("create.title")))

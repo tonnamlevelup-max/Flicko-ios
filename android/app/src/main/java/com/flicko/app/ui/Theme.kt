@@ -28,18 +28,19 @@ import com.flicko.app.data.UserProfile
 
 /** สีของแบรนด์ Flicko (ของเราเอง) */
 object FlickoColors {
-    val Brand = Color(0xFFFF5A36)          // Vermilion
-    val BrandSecondary = Color(0xFF8B5CF6) // Violet
-    val BrandPink = Color(0xFFE03E8C)      // Magenta
-    val Saved = Color(0xFFFFC53D)          // Amber
-    val Background = Color.Black
-    val Surface = Color(0xFF141414)
-    val SurfaceRaised = Color(0xFF242424)
-    val Divider = Color.White.copy(alpha = 0.1f)
-    val TextSecondary = Color.White.copy(alpha = 0.6f)
-    val TextTertiary = Color.White.copy(alpha = 0.4f)
+    val Brand = Color(0xFF7B83F7)          // Periwinkle (สีหลัก)
+    val BrandSecondary = Color(0xFF5ED3F3) // Cyan (ปลายไล่สี)
+    val BrandPink = Color(0xFFA78BFA)      // Lavender (สีเสริม)
+    val Saved = Color(0xFF5ED3F3)          // ฟ้า (ปุ่มบันทึก)
+    val Verified = Color(0xFF38BDF8)       // ฟ้าน้ำทะเล (เครื่องหมาย Verified)
+    val Background = Color(0xFF1C1D22)     // เทาเข้มอมน้ำเงิน
+    val Surface = Color(0xFF23242A)
+    val SurfaceRaised = Color(0xFF313239)
+    val Divider = Color.White.copy(alpha = 0.12f)
+    val TextSecondary = Color.White.copy(alpha = 0.62f)
+    val TextTertiary = Color.White.copy(alpha = 0.42f)
 
-    val BrandGradient: Brush = Brush.linearGradient(listOf(BrandSecondary, BrandPink, Brand))
+    val BrandGradient: Brush = Brush.linearGradient(listOf(Brand, BrandSecondary))
 }
 
 @Composable

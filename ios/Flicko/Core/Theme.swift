@@ -3,24 +3,27 @@ import UIKit
 
 /// สีและสไตล์ของแบรนด์ Flicko (ของเราเอง ไม่ใช้สีของแอปอื่น)
 enum Theme {
-    /// Vermilion #FF5A36
-    static let brand = Color(red: 1.0, green: 0.353, blue: 0.212)
-    /// Violet #8B5CF6
-    static let brandSecondary = Color(red: 0.545, green: 0.361, blue: 0.965)
-    /// Magenta #E03E8C
-    static let brandPink = Color(red: 0.878, green: 0.243, blue: 0.549)
-    /// Amber #FFC53D ใช้กับปุ่มบันทึก
-    static let saved = Color(red: 1.0, green: 0.773, blue: 0.239)
+    /// Periwinkle #7B83F7 (สีหลัก)
+    static let brand = Color(red: 0.482, green: 0.514, blue: 0.969)
+    /// Cyan #5ED3F3 (ปลายไล่สี)
+    static let brandSecondary = Color(red: 0.369, green: 0.827, blue: 0.953)
+    /// Lavender #A78BFA (สีเสริม)
+    static let brandPink = Color(red: 0.655, green: 0.545, blue: 0.980)
+    /// ฟ้า #5ED3F3 ใช้กับปุ่มบันทึก
+    static let saved = Color(red: 0.369, green: 0.827, blue: 0.953)
+    /// ฟ้าน้ำทะเล #38BDF8 ใช้กับเครื่องหมาย Verified
+    static let verified = Color(red: 0.220, green: 0.741, blue: 0.973)
 
-    static let background = Color.black
-    static let surface = Color(white: 0.08)
-    static let surfaceRaised = Color(white: 0.14)
-    static let divider = Color.white.opacity(0.1)
-    static let textSecondary = Color.white.opacity(0.6)
-    static let textTertiary = Color.white.opacity(0.4)
+    /// เทาเข้มอมน้ำเงิน (แทนดำสนิท)
+    static let background = Color(red: 0.110, green: 0.114, blue: 0.133)
+    static let surface = Color(red: 0.137, green: 0.141, blue: 0.165)
+    static let surfaceRaised = Color(red: 0.192, green: 0.196, blue: 0.224)
+    static let divider = Color.white.opacity(0.12)
+    static let textSecondary = Color.white.opacity(0.62)
+    static let textTertiary = Color.white.opacity(0.42)
 
     static let brandGradient = LinearGradient(
-        colors: [brandSecondary, brandPink, brand],
+        colors: [brand, brandSecondary],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
@@ -32,7 +35,20 @@ enum Theme {
     )
 }
 
-/// รูปโปรไฟล์แบบตัวอักษรย่อบนพื้นไล่สี (เฟส 1 ยังไม่มีรูปจริง)
+/// เครื่องหมาย Verified (โล่สีฟ้า)
+struct VerifiedBadge: View {
+    var size: CGFloat = 14
+
+    var body: some View {
+        Image(systemName: "checkmark.seal.fill")
+            .font(.system(size: size))
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(Color.white, Theme.verified)
+            .accessibilityLabel(Text("Verified"))
+    }
+}
+
+/// รูปโปรไฟล์: รูปจริงถ้ามี ไม่งั้นเป็นตัวอักษรย่อบนพื้นไล่สี
 struct AvatarView: View {
     let user: UserProfile?
     var size: CGFloat = 48

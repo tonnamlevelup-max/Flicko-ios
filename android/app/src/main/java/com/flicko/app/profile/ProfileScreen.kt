@@ -121,7 +121,7 @@ fun ProfileScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(FlickoColors.Background),
     ) {
         SimpleTopBar(
             title = profile?.shownName ?: "",
@@ -260,7 +260,7 @@ private fun ProfileHeader(
                 Icon(
                     imageVector = Icons.Filled.Verified,
                     contentDescription = null,
-                    tint = FlickoColors.BrandSecondary,
+                    tint = FlickoColors.Verified,
                     modifier = Modifier
                         .padding(start = 4.dp)
                         .size(16.dp),

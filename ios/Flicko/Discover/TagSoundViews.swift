@@ -61,7 +61,7 @@ struct TagView: View {
                 content
             }
         }
-        .background(Color.black)
+        .background(Theme.background)
         .navigationTitle("#" + tag)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: tag) {
@@ -140,7 +140,7 @@ struct SoundView: View {
                 content
             }
         }
-        .background(Color.black)
+        .background(Theme.background)
         .navigationTitle(loc.t("sound.title"))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: title + "|" + artist) {

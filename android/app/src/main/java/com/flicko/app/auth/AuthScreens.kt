@@ -97,7 +97,7 @@ fun SplashScreen() {
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(FlickoColors.Background),
     ) {
         FlickoLogo()
         Spacer(modifier = Modifier.height(24.dp))
@@ -112,7 +112,7 @@ private fun AuthScaffold(content: @Composable () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(FlickoColors.Background)
             .statusBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
@@ -369,7 +369,7 @@ fun CheckEmailScreen(email: String) {
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(FlickoColors.Background)
             .padding(32.dp),
     ) {
         Icon(Icons.Filled.MarkEmailUnread, contentDescription = null, tint = FlickoColors.Brand, modifier = Modifier.size(56.dp))

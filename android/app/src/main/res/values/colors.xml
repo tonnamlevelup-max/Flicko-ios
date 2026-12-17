@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="flicko_black">#FF000000</color>
-    <color name="flicko_brand">#FFFF5A36</color>
-    <color name="flicko_violet">#FF8B5CF6</color>
-    <color name="flicko_magenta">#FFE03E8C</color>
+    <color name="flicko_black">#FF1C1D22</color>
+    <color name="flicko_brand">#FF7B83F7</color>
+    <color name="flicko_violet">#FF8A7CF8</color>
+    <color name="flicko_cyan">#FF5ED3F3</color>
 </resources>

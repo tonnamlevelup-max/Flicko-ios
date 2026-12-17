@@ -37,7 +37,7 @@ struct InboxView: View {
                     conversationList
                 }
             }
-            .background(Color.black)
+            .background(Theme.background)
             .navigationTitle(loc.t("tab.inbox"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -170,7 +170,7 @@ struct InboxView: View {
                         ConversationRow(conversation: conversation, myID: store.myID)
                     }
                     .buttonStyle(.plain)
-                    .listRowBackground(Color.black)
+                    .listRowBackground(Theme.background)
                     .listRowSeparatorTint(Theme.divider)
                 }
             }
@@ -403,7 +403,7 @@ struct ChatView: View {
                 inputBar
             }
         }
-        .background(Color.black)
+        .background(Theme.background)
         .navigationTitle(other?.shownName ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

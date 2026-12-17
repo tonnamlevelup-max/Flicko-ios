@@ -98,7 +98,7 @@ fun DiscoverScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(FlickoColors.Background)
             .statusBarsPadding(),
     ) {
         SearchField(
@@ -348,7 +348,7 @@ private fun UserRow(user: UserProfile, onOpenProfile: (String) -> Unit) {
                     Icon(
                         imageVector = Icons.Filled.Verified,
                         contentDescription = null,
-                        tint = FlickoColors.BrandSecondary,
+                        tint = FlickoColors.Verified,
                         modifier = Modifier
                             .padding(start = 4.dp)
                             .size(13.dp),

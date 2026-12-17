@@ -110,7 +110,7 @@ fun InboxScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(FlickoColors.Background),
     ) {
         SimpleTopBar(
             title = stringResource(R.string.tab_inbox),
@@ -368,7 +368,7 @@ fun ChatScreen(otherId: String, onBack: () -> Unit, onOpenProfile: (String) -> U
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(FlickoColors.Background)
             .navigationBarsPadding()
             .imePadding(),
     ) {
