@@ -185,6 +185,23 @@ class InboxStore(application: Application) : AndroidViewModel(application) {
         return ok
     }
 
+    /** กดอีโมจิให้ข้อความที่ได้รับ (null = เอาออก) เปลี่ยนบนจอทันที แล้วค่อยส่งไปเซิร์ฟเวอร์ */
+    suspend fun react(message: ChatMessage, otherId: String, reaction: String?) {
+        val client = api ?: return
+        if (message.recipientId != myId) return
+        val previous = message.reaction
+        setReaction(otherId, message.id, reaction)
+        val ok = quietly {
+            client.rpc("react_message", JSONObject().put("p_message", message.id).put("p_reaction", reaction ?: JSONObject.NULL))
+            true
+        } ?: false
+        if (!ok) setReaction(otherId, message.id, previous)
+    }
+
+    private fun setReaction(otherId: String, messageId: String, reaction: String?) {
+        threads[otherId] = threads[otherId].orEmpty().map { if (it.id == messageId) it.copy(reaction = reaction) else it }
+    }
+
     private fun <T> parse(array: JSONArray, mapper: (JSONObject) -> T): List<T> =
         (0 until array.length()).mapNotNull { index -> runCatching { mapper(array.getJSONObject(index)) }.getOrNull() }
 }

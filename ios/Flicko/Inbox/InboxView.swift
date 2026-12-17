@@ -377,7 +377,9 @@ struct ChatView: View {
                             .padding(.top, 40)
                         }
                         ForEach(messages) { message in
-                            ChatBubble(message: message, isMine: message.senderID == store.myID)
+                            ChatBubble(message: message, isMine: message.senderID == store.myID) { reaction in
+                                Task { await inbox.react(to: message, otherID: otherID, reaction: reaction) }
+                            }
                                 .id(message.id)
                         }
                     }
@@ -491,22 +493,69 @@ struct ChatView: View {
 struct ChatBubble: View {
     let message: ChatMessage
     let isMine: Bool
+    /// ผู้รับกดอีโมจิให้ข้อความ (nil = เอาออก)
+    var onReact: ((String?) -> Void)? = nil
 
     var body: some View {
         HStack {
             if isMine { Spacer(minLength: 48) }
-            Text(message.body)
-                .font(.system(size: 15))
-                .foregroundStyle(Color.white)
-                .padding(.horizontal, 13)
-                .padding(.vertical, 9)
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(isMine ? AnyShapeStyle(Theme.brandGradient) : AnyShapeStyle(Theme.surfaceRaised))
-                )
-                .opacity(message.isPending ? 0.6 : 1)
+            VStack(alignment: isMine ? .trailing : .leading, spacing: -6) {
+                bubble
+                if let reaction = message.reaction {
+                    Text(reaction)
+                        .font(.system(size: 14))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Theme.surface))
+                        .overlay(Capsule().stroke(Theme.divider, lineWidth: 1))
+                        .padding(.horizontal, 8)
+                }
+            }
             if !isMine { Spacer(minLength: 48) }
         }
+    }
+
+    private var isSticker: Bool {
+        EmojiSticker.isSticker(message.body)
+    }
+
+    @ViewBuilder
+    private var bubble: some View {
+        let base = Text(message.body)
+            .font(.system(size: isSticker ? 44 : 15))
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, isSticker ? 4 : 13)
+            .padding(.vertical, isSticker ? 2 : 9)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(bubbleFill)
+            )
+            .opacity(message.isPending ? 0.6 : 1)
+        if let onReact = onReact, !isMine, !message.isPending {
+            base
+                .onTapGesture(count: 2) {
+                    onReact(message.reaction == "❤️" ? nil : "❤️")
+                }
+                .contextMenu {
+                    ForEach(EmojiSticker.reactions, id: \.self) { emoji in
+                        Button(emoji) { onReact(emoji) }
+                    }
+                    if message.reaction != nil {
+                        Button(role: .destructive) {
+                            onReact(nil)
+                        } label: {
+                            Label("—", systemImage: "xmark")
+                        }
+                    }
+                }
+        } else {
+            base
+        }
+    }
+
+    private var bubbleFill: AnyShapeStyle {
+        if isSticker { return AnyShapeStyle(Color.clear) }
+        return isMine ? AnyShapeStyle(Theme.brandGradient) : AnyShapeStyle(Theme.surfaceRaised)
     }
 }
 

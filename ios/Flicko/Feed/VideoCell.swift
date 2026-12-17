@@ -18,6 +18,7 @@ struct VideoCell: View {
     @State private var bursts: [HeartBurst] = []
     @State private var showComments: Bool = false
     @State private var showOptions: Bool = false
+    @State private var remix: RemixChoice?
 
     var body: some View {
         GeometryReader { geo in
@@ -36,11 +37,38 @@ struct VideoCell: View {
                 .flickoEnvironment(store: store, localizer: loc)
         }
         .sheet(isPresented: $showOptions) {
-            VideoOptionsSheet(video: video)
-                .presentationDetents([.height(300)])
+            VideoOptionsSheet(video: video, onRemix: startRemix)
+                .presentationDetents([.height(canRemix ? 420 : 300)])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Theme.surface)
                 .flickoEnvironment(store: store, localizer: loc)
+        }
+        .fullScreenCover(item: $remix) { choice in
+            CreateView(remix: choice)
+                .flickoEnvironment(store: store, localizer: loc)
+        }
+    }
+
+    private var canRemix: Bool {
+        video.videoURL.hasPrefix("http")
+    }
+
+    /// ปิดเมนูก่อน แล้วค่อยเปิดหน้าอัด Duet / Stitch
+    private func startRemix(_ kind: RemixChoice.Kind) {
+        guard let url = URL(string: video.videoURL) else { return }
+        let username: String = store.user(video.authorID)?.username ?? video.authorUsername
+        let choice = RemixChoice(
+            kind: kind,
+            sourceURL: url,
+            username: username,
+            soundTitle: video.soundTitle,
+            soundArtist: video.soundArtist,
+            soundHue: video.soundHue
+        )
+        showOptions = false
+        Task {
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            remix = choice
         }
     }
 

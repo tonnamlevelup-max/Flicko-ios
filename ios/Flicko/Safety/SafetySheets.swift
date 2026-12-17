@@ -11,6 +11,7 @@ struct ReportTarget: Identifiable {
 /// เมนู "..." ของคลิป: รายงาน, ไม่สนใจ (ซ่อน), บล็อก, ลบ (คลิปของเรา)
 struct VideoOptionsSheet: View {
     let video: Video
+    var onRemix: ((RemixChoice.Kind) -> Void)? = nil
 
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var loc: Localizer
@@ -34,6 +35,14 @@ struct VideoOptionsSheet: View {
                 .padding(.top, 18)
                 .padding(.bottom, 10)
             VStack(spacing: 0) {
+                if let onRemix = onRemix, video.videoURL.hasPrefix("http") {
+                    row(icon: "rectangle.split.2x1", key: "remix.duet", destructive: false) {
+                        onRemix(.duet)
+                    }
+                    row(icon: "scissors", key: "remix.stitch", destructive: false) {
+                        onRemix(.stitch)
+                    }
+                }
                 if isMine {
                     row(icon: "trash", key: "safety.delete", destructive: true) {
                         confirmDelete = true

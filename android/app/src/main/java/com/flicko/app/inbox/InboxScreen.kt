@@ -1,5 +1,11 @@
 package com.flicko.app.inbox
 
+import com.flicko.app.data.EmojiSticker
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.border
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -402,7 +408,9 @@ fun ChatScreen(otherId: String, onBack: () -> Unit, onOpenProfile: (String) -> U
                 }
             }
             items(messages, key = { it.id }) { message ->
-                ChatBubble(message, isMine = message.senderId == store.myId)
+                ChatBubble(message, isMine = message.senderId == store.myId) { reaction ->
+                    scope.launch { inbox.react(message, otherId, reaction) }
+                }
             }
         }
         if (store.isBlocked(otherId)) {
@@ -478,22 +486,84 @@ fun ChatScreen(otherId: String, onBack: () -> Unit, onOpenProfile: (String) -> U
 }
 
 @Composable
-private fun ChatBubble(message: ChatMessage, isMine: Boolean) {
-    Row(
-        horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
+private fun ChatBubble(message: ChatMessage, isMine: Boolean, onReact: (String?) -> Unit) {
+    val sticker = EmojiSticker.isSticker(message.body)
+    var showPicker by remember { mutableStateOf(false) }
+    val canReact = !isMine && !message.isPending
+    Column(
+        horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(
-            message.body,
-            color = Color.White,
-            fontSize = 15.sp,
-            modifier = Modifier
-                .widthIn(max = 280.dp)
-                .alpha(if (message.isPending) 0.6f else 1f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(if (isMine) FlickoColors.BrandGradient else SolidColor(FlickoColors.SurfaceRaised))
-                .padding(horizontal = 13.dp, vertical = 9.dp),
-        )
+        Box {
+            Text(
+                message.body,
+                color = Color.White,
+                fontSize = if (sticker) 44.sp else 15.sp,
+                modifier = Modifier
+                    .widthIn(max = 280.dp)
+                    .alpha(if (message.isPending) 0.6f else 1f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(
+                        when {
+                            sticker -> SolidColor(Color.Transparent)
+                            isMine -> FlickoColors.BrandGradient
+                            else -> SolidColor(FlickoColors.SurfaceRaised)
+                        },
+                    )
+                    .pointerInput(canReact, message.reaction) {
+                        if (canReact) {
+                            detectTapGestures(
+                                // แตะสองครั้ง = หัวใจ (แตะซ้ำ = เอาออก) / กดค้าง = เลือกอีโมจิ
+                                onDoubleTap = { onReact(if (message.reaction == "❤️") null else "❤️") },
+                                onLongPress = { showPicker = true },
+                            )
+                        }
+                    }
+                    .padding(horizontal = if (sticker) 4.dp else 13.dp, vertical = if (sticker) 2.dp else 9.dp),
+            )
+            DropdownMenu(expanded = showPicker, onDismissRequest = { showPicker = false }) {
+                Row(modifier = Modifier.padding(horizontal = 8.dp)) {
+                    EmojiSticker.reactions.forEach { emoji ->
+                        Text(
+                            emoji,
+                            fontSize = 26.sp,
+                            modifier = Modifier
+                                .clickable {
+                                    showPicker = false
+                                    onReact(emoji)
+                                }
+                                .padding(6.dp),
+                        )
+                    }
+                    if (message.reaction != null) {
+                        Text(
+                            "✕",
+                            color = FlickoColors.TextSecondary,
+                            fontSize = 20.sp,
+                            modifier = Modifier
+                                .clickable {
+                                    showPicker = false
+                                    onReact(null)
+                                }
+                                .padding(8.dp),
+                        )
+                    }
+                }
+            }
+        }
+        message.reaction?.let { reaction ->
+            Text(
+                reaction,
+                fontSize = 14.sp,
+                modifier = Modifier
+                    .offset(y = (-6).dp)
+                    .padding(horizontal = 8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(FlickoColors.Surface)
+                    .border(1.dp, FlickoColors.Divider, RoundedCornerShape(50))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
     }
 }
 

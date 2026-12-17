@@ -329,6 +329,19 @@ class AppStore(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ---------- Creator stats ----------
+
+    /** คืน null ถ้าโหลดไม่ได้ */
+    suspend fun creatorStats(): CreatorStats? {
+        val client = api ?: return null
+        return try {
+            CreatorStats.fromJson(JSONObject(client.rpcText("creator_stats")))
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            null
+        }
+    }
+
     // ---------- Moderation (ผู้ดูแล) ----------
 
     var isAdmin: Boolean by mutableStateOf(false)

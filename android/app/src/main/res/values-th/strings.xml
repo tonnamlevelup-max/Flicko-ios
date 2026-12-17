@@ -67,7 +67,7 @@
     <string name="settings_about">เกี่ยวกับ</string>
     <string name="settings_version">เวอร์ชัน</string>
     <string name="settings_phase">รุ่นทดสอบ</string>
-    <string name="settings_phaseValue">เฟส 6 · เครื่องมือครีเอเตอร์</string>
+    <string name="settings_phaseValue">เฟส 7 · รีมิกซ์และสถิติ</string>
     <string name="auth_signIn">เข้าสู่ระบบ</string>
     <string name="auth_signUp">สมัครสมาชิก</string>
     <string name="auth_signInTitle">ยินดีต้อนรับกลับ! เข้าสู่ระบบเพื่อดูต่อ</string>
@@ -234,4 +234,19 @@
     <string name="editor_textPos_center">กลาง</string>
     <string name="editor_textPos_bottom">ล่าง</string>
     <string name="sound_use">ใช้เสียงนี้</string>
+    <string name="remix_duet">Duet (อัดคู่)</string>
+    <string name="remix_stitch">Stitch (ต่อคลิป)</string>
+    <string name="remix_duetWith" formatted="true">Duet กับ @%1$s</string>
+    <string name="remix_stitchWith" formatted="true">Stitch กับ @%1$s</string>
+    <string name="remix_stitchHint" formatted="true">Stitch: 5 วินาทีแรกของ @%1$s จะเล่นก่อนคลิปของคุณ</string>
+    <string name="stats_title">สถิติ</string>
+    <string name="stats_views">ยอดวิว</string>
+    <string name="stats_likes">ถูกใจ</string>
+    <string name="stats_followers">ผู้ติดตาม</string>
+    <string name="stats_comments">คอมเมนต์</string>
+    <string name="stats_viewsChart">ยอดวิว 14 วันล่าสุด</string>
+    <string name="stats_last7" formatted="true">7 วันล่าสุด %1$s วิว</string>
+    <string name="stats_newFollowers7" formatted="true">ผู้ติดตามใหม่ +%1$s คนในสัปดาห์นี้</string>
+    <string name="stats_topVideos">คลิปยอดนิยม</string>
+    <string name="stats_note">ยอดวิวรายวันเริ่มนับตั้งแต่เวอร์ชัน 0.7.0 (เวลาประเทศไทย)</string>
 </resources>

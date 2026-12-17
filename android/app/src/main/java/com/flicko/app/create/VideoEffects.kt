@@ -186,3 +186,25 @@ object VideoEffects {
         }.getOrNull()
     }
 }
+
+/** Duet (อัดคู่ข้างกัน) / Stitch (ต่อท้ายช่วงแรกของคลิปอื่น) */
+data class RemixChoice(
+    val kind: Kind,
+    val sourceUrl: String,
+    val username: String,
+    val soundTitle: String,
+    val soundArtist: String,
+    val soundHue: Float,
+) {
+    enum class Kind { Duet, Stitch }
+
+    val defaultCaption: String get() = "#" + kind.name.lowercase() + " @" + username + " "
+
+    /** Duet ใช้เสียงต้นฉบับ (คลิปไปอยู่ในหน้าเพลงเดียวกัน) */
+    val sound: SoundChoice? get() = if (kind == Kind.Duet) SoundChoice(soundTitle, soundArtist, soundHue, sourceUrl) else null
+
+    companion object {
+        /** ช่วงแรกของต้นฉบับที่ใช้ใน Stitch */
+        const val STITCH_MS = 5_000L
+    }
+}

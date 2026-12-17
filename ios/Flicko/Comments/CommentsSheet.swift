@@ -109,12 +109,32 @@ struct CommentsSheet: View {
         !isSending && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// แตะอีโมจิเพื่อเติมลงช่องคอมเมนต์ (ส่งอีโมจิอย่างเดียว = สติกเกอร์ตัวใหญ่)
+    private var stickerBar: some View {
+        HStack(spacing: 0) {
+            ForEach(EmojiSticker.commentPicks, id: \.self) { emoji in
+                Button {
+                    draft += emoji
+                } label: {
+                    Text(emoji)
+                        .font(.system(size: 26))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 6)
+    }
+
     private var inputBar: some View {
         VStack(spacing: 0) {
             Rectangle().fill(Theme.divider).frame(height: 0.5)
             if let target = replyTarget {
                 replyBanner(for: target)
             }
+            stickerBar
             HStack(alignment: .bottom, spacing: 10) {
                 AvatarView(user: store.me, size: 32)
                 TextField(loc.t("comments.placeholder"), text: $draft, axis: .vertical)
@@ -193,7 +213,7 @@ struct CommentRow: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.textSecondary)
                 Text(comment.text)
-                    .font(.system(size: 15))
+                    .font(.system(size: EmojiSticker.isSticker(comment.text) ? 40 : 15))
                     .foregroundStyle(Color.white)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 16) {

@@ -1,5 +1,7 @@
 package com.flicko.app.comments
 
+import androidx.compose.ui.text.style.TextAlign
+import com.flicko.app.data.EmojiSticker
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -181,6 +183,25 @@ fun CommentsSheet(videoId: String, onDismiss: () -> Unit) {
                     )
                 }
             }
+            // แตะอีโมจิเพื่อเติมลงช่องคอมเมนต์ (ส่งอีโมจิอย่างเดียว = สติกเกอร์ตัวใหญ่)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp)
+                    .padding(top = 6.dp),
+            ) {
+                EmojiSticker.commentPicks.forEach { emoji ->
+                    Text(
+                        emoji,
+                        fontSize = 24.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { draft += emoji }
+                            .padding(vertical = 6.dp),
+                    )
+                }
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -257,7 +278,11 @@ private fun CommentRow(comment: Comment, avatarSize: Dp, onReply: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(modifier = Modifier.height(2.dp))
-            Text(text = comment.text, color = Color.White, fontSize = 15.sp)
+            Text(
+                text = comment.text,
+                color = Color.White,
+                fontSize = if (EmojiSticker.isSticker(comment.text)) 40.sp else 15.sp,
+            )
             Spacer(modifier = Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(

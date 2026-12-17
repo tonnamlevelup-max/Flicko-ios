@@ -72,6 +72,14 @@ class RealtimeClient(private val scope: CoroutineScope) {
                     val changes = JSONArray()
                         .put(change("messages", userId))
                         .put(change("notifications", userId))
+                        // อีกฝั่งกดอีโมจิให้ข้อความที่เราส่ง
+                        .put(
+                            JSONObject()
+                                .put("event", "UPDATE")
+                                .put("schema", "public")
+                                .put("table", "messages")
+                                .put("filter", "sender_id=eq.$userId"),
+                        )
                     val join = JSONObject()
                         .put("topic", topic)
                         .put("event", "phx_join")

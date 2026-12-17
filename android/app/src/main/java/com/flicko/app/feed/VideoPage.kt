@@ -7,6 +7,7 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.withLink
 import com.flicko.app.data.AppStore
 import com.flicko.app.discover.FeedLink
+import com.flicko.app.create.RemixChoice
 import com.flicko.app.discover.LocalFeedNav
 import android.content.Intent
 import androidx.compose.animation.core.Animatable
@@ -230,7 +231,26 @@ private fun VideoPageContent(
         CommentsSheet(videoId = video.id, onDismiss = { showComments = false })
     }
     if (showOptions) {
-        VideoOptionsSheet(video = video, onDismiss = { showOptions = false })
+        val remixNav = LocalFeedNav.current
+        VideoOptionsSheet(
+            video = video,
+            onDismiss = { showOptions = false },
+            onRemix = { kind ->
+                showOptions = false
+                remixNav(
+                    FeedLink.Remix(
+                        RemixChoice(
+                            kind = kind,
+                            sourceUrl = video.videoUrl,
+                            username = store.user(video.authorId)?.username ?: video.authorUsername,
+                            soundTitle = video.soundTitle,
+                            soundArtist = video.soundArtist,
+                            soundHue = video.soundHue,
+                        ),
+                    ),
+                )
+            },
+        )
     }
 }
 

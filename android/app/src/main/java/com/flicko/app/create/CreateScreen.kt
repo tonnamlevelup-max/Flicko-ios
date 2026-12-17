@@ -1,5 +1,7 @@
 package com.flicko.app.create
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.horizontalScroll
 import android.Manifest
@@ -91,11 +93,18 @@ import java.io.File
 import java.util.Locale
 
 /** วิดีโอที่พร้อมตัดต่อ */
-data class EditorInput(val uri: Uri, val durationMs: Long, val tempFile: File?)
+data class EditorInput(
+    val uri: Uri,
+    val durationMs: Long,
+    val tempFile: File?,
+    /** Duet / Stitch: ต้นฉบับที่โหลดมาแล้ว */
+    val remix: RemixChoice? = null,
+    val remixFile: File? = null,
+)
 
 /** หน้าสร้างคลิป: อัดด้วยกล้อง (กดค้าง = อัดระหว่างกด, แตะ = เริ่ม/หยุด) หรือเลือกจากคลังรูป */
 @Composable
-fun CreateScreen(onClose: () -> Unit, sound: SoundChoice? = null) {
+fun CreateScreen(onClose: () -> Unit, sound: SoundChoice? = null, remix: RemixChoice? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val controller = remember { CameraController(context) }
@@ -122,6 +131,8 @@ fun CreateScreen(onClose: () -> Unit, sound: SoundChoice? = null) {
         }
     }
 
+    // Duet / Stitch: ไฟล์ต้นฉบับที่โหลดมาแล้ว
+    var remixFile by remember { mutableStateOf<java.io.File?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             preparing = true
@@ -130,7 +141,7 @@ fun CreateScreen(onClose: () -> Unit, sound: SoundChoice? = null) {
                 val duration = VideoProcessing.durationMs(context, uri)
                 preparing = false
                 if (duration > 0) {
-                    editor = EditorInput(uri, duration, null)
+                    editor = EditorInput(uri, duration, null, remix, remixFile)
                 } else {
                     errorRes = R.string.create_prepareFailed
                 }
@@ -140,6 +151,44 @@ fun CreateScreen(onClose: () -> Unit, sound: SoundChoice? = null) {
 
     DisposableEffect(Unit) {
         onDispose { controller.unbind() }
+    }
+
+    // Duet / Stitch: โหลดต้นฉบับ แล้ว Duet จะเล่นต้นฉบับครึ่งขวาตามระหว่างอัด
+    LaunchedEffect(remix) {
+        if (remix != null) remixFile = VideoEffects.downloadSound(context, remix.sourceUrl)
+    }
+    val remixPlayer = remember(remixFile) {
+        val file = remixFile
+        if (file != null && remix?.kind == RemixChoice.Kind.Duet) {
+            ExoPlayer.Builder(context).build().apply {
+                setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+                prepare()
+            }
+        } else {
+            null
+        }
+    }
+    DisposableEffect(remixPlayer) {
+        onDispose { remixPlayer?.release() }
+    }
+    LaunchedEffect(controller.isRecording, remixPlayer) {
+        val player = remixPlayer ?: return@LaunchedEffect
+        if (controller.isRecording) {
+            player.seekTo(controller.recordedMs)
+            player.play()
+        } else {
+            player.pause()
+        }
+    }
+    // Duet ยาวได้ไม่เกินต้นฉบับ / Stitch ต้องเหลือที่ให้ช่วงแรกของต้นฉบับ
+    val remixLimitMs: Long? = when (remix?.kind) {
+        RemixChoice.Kind.Duet -> remixPlayer?.duration?.takeIf { it > 0 }?.coerceAtMost(CameraController.MAX_MS.toLong())
+        RemixChoice.Kind.Stitch -> CameraController.MAX_MS.toLong() - RemixChoice.STITCH_MS
+        null -> null
+    }
+    LaunchedEffect(controller.totalMs, remixLimitMs) {
+        val limit = remixLimitMs ?: return@LaunchedEffect
+        if (controller.isRecording && controller.totalMs >= limit) controller.stop()
     }
 
     // ใช้เสียงนี้: โหลดคลิปต้นฉบับ แล้วเล่นเสียงตามระหว่างอัด (ต่อจากความยาวที่อัดไปแล้ว)
@@ -195,14 +244,44 @@ fun CreateScreen(onClose: () -> Unit, sound: SoundChoice? = null) {
             .background(Color.Black),
     ) {
         if (cameraGranted && !controller.isUnavailable) {
-            CameraLayer(controller)
+            if (remix?.kind == RemixChoice.Kind.Duet) {
+                // Duet: กล้องเราซ้าย ต้นฉบับขวา
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+                        CameraLayer(controller)
+                    }
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds().background(Color.Black)) {
+                        remixPlayer?.let { PlayerSurface(it, modifier = Modifier.fillMaxSize()) }
+                    }
+                }
+            } else {
+                CameraLayer(controller)
+            }
         } else if (asked) {
             CameraMessage(
                 messageRes = if (!cameraGranted) R.string.create_cameraDenied else R.string.create_cameraUnavailable,
                 showSettings = !cameraGranted,
             )
         }
-        if (sound != null) {
+        if (remix != null) {
+            Text(
+                text = stringResource(
+                    if (remix.kind == RemixChoice.Kind.Duet) R.string.remix_duetWith else R.string.remix_stitchHint,
+                    remix.username,
+                ),
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 56.dp, start = 60.dp, end = 60.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        } else if (sound != null) {
             Text(
                 text = "♪ " + sound.displayTitle,
                 color = Color.White,
@@ -235,7 +314,8 @@ fun CreateScreen(onClose: () -> Unit, sound: SoundChoice? = null) {
                     try {
                         val merged = VideoProcessing.merge(context, controller.segments.map { it.file })
                         val duration = VideoProcessing.durationMs(context, Uri.fromFile(merged))
-                        editor = EditorInput(Uri.fromFile(merged), duration.coerceAtLeast(controller.recordedMs), merged)
+                        if (remix != null && remixFile == null) throw IllegalStateException("original not ready")
+                        editor = EditorInput(Uri.fromFile(merged), duration.coerceAtLeast(controller.recordedMs), merged, remix, remixFile)
                     } catch (e: Exception) {
                         errorRes = R.string.create_prepareFailed
                     } finally {
@@ -529,7 +609,7 @@ private fun EditorScreen(
     val maxEnd = input.durationMs.coerceAtLeast(CameraController.MIN_MS)
     var startMs by remember { mutableStateOf(0f) }
     var endMs by remember { mutableStateOf(minOf(maxEnd, CameraController.MAX_MS).toFloat()) }
-    var caption by remember { mutableStateOf("") }
+    var caption by remember { mutableStateOf(input.remix?.defaultCaption ?: "") }
     var stageRes by remember { mutableStateOf<Int?>(null) }
     var errorRes by remember { mutableStateOf<Int?>(null) }
     var style by remember { mutableStateOf(EditStyle()) }
@@ -595,9 +675,15 @@ private fun EditorScreen(
         val text = caption.trim()
         scope.launch {
             try {
-                val file = VideoProcessing.exportForUpload(context, input.uri, start, end, chosenStyle, width, soundFile)
+                val remixSource = input.remix
+                val remixFile = input.remixFile
+                val file = if (remixSource != null && remixFile != null) {
+                    VideoProcessing.exportRemix(context, input.uri, remixFile, remixSource)
+                } else {
+                    VideoProcessing.exportForUpload(context, input.uri, start, end, chosenStyle, width, soundFile)
+                }
                 val cover = VideoProcessing.coverJpeg(file)
-                store.postVideo(file, cover, text, sound) { stage ->
+                store.postVideo(file, cover, text, sound ?: input.remix?.sound) { stage ->
                     stageRes = when (stage) {
                         AppStore.PostStage.UploadingVideo -> R.string.editor_stage_uploading
                         AppStore.PostStage.UploadingCover -> R.string.editor_stage_cover
@@ -672,90 +758,108 @@ private fun EditorScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.editor_trim), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.weight(1f))
+            val remix = input.remix
+            if (remix != null) {
                 Text(
-                    stringResource(R.string.editor_length, String.format(Locale.US, "%.1f", (endMs - startMs) / 1000f)),
-                    color = FlickoColors.TextSecondary,
-                    fontSize = 13.sp,
-                )
-            }
-            TrimSlider(stringResource(R.string.editor_start), startMs, 0f..(maxEnd - CameraController.MIN_MS).coerceAtLeast(1).toFloat()) { value ->
-                startMs = minOf(value, endMs - CameraController.MIN_MS)
-                if (endMs - startMs > CameraController.MAX_MS) endMs = startMs + CameraController.MAX_MS
-                player.seekTo(startMs.toLong())
-            }
-            TrimSlider(stringResource(R.string.editor_end), endMs, CameraController.MIN_MS.toFloat()..maxEnd.toFloat()) { value ->
-                endMs = maxOf(value, startMs + CameraController.MIN_MS)
-                if (endMs - startMs > CameraController.MAX_MS) startMs = endMs - CameraController.MAX_MS
-                player.seekTo(maxOf(startMs, endMs - 1500f).toLong())
-            }
-            if (input.durationMs > CameraController.MAX_MS) {
-                Text(stringResource(R.string.editor_maxHint), color = FlickoColors.TextTertiary, fontSize = 12.sp)
-            }
-            if (sound != null) {
-                Text(
-                    "♪ " + sound.displayTitle,
+                    stringResource(
+                        if (remix.kind == RemixChoice.Kind.Duet) R.string.remix_duetWith else R.string.remix_stitchWith,
+                        remix.username,
+                    ),
                     color = Color.White,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(FlickoColors.SurfaceRaised)
                         .padding(12.dp),
                 )
-            }
-            Text(stringResource(R.string.editor_filters), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-            ) {
-                VideoFilter.entries.forEach { filter ->
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.editor_trim), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(modifier = Modifier.weight(1f))
                     Text(
-                        stringResource(filter.titleRes),
-                        color = Color.White,
+                        stringResource(R.string.editor_length, String.format(Locale.US, "%.1f", (endMs - startMs) / 1000f)),
+                        color = FlickoColors.TextSecondary,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (style.filter == filter) FlickoColors.Brand else FlickoColors.SurfaceRaised)
-                            .clickable { style = style.copy(filter = filter) }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
-            }
-            Text(stringResource(R.string.editor_text), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            OutlinedTextField(
-                value = style.text,
-                onValueChange = { style = style.copy(text = it.take(EditStyle.TEXT_LIMIT)) },
-                placeholder = { Text(stringResource(R.string.editor_textPlaceholder)) },
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = FlickoColors.Brand,
-                    unfocusedBorderColor = FlickoColors.Divider,
-                    cursorColor = FlickoColors.Brand,
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (style.trimmedText.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextPosition.entries.forEach { position ->
+                TrimSlider(stringResource(R.string.editor_start), startMs, 0f..(maxEnd - CameraController.MIN_MS).coerceAtLeast(1).toFloat()) { value ->
+                    startMs = minOf(value, endMs - CameraController.MIN_MS)
+                    if (endMs - startMs > CameraController.MAX_MS) endMs = startMs + CameraController.MAX_MS
+                    player.seekTo(startMs.toLong())
+                }
+                TrimSlider(stringResource(R.string.editor_end), endMs, CameraController.MIN_MS.toFloat()..maxEnd.toFloat()) { value ->
+                    endMs = maxOf(value, startMs + CameraController.MIN_MS)
+                    if (endMs - startMs > CameraController.MAX_MS) startMs = endMs - CameraController.MAX_MS
+                    player.seekTo(maxOf(startMs, endMs - 1500f).toLong())
+                }
+                if (input.durationMs > CameraController.MAX_MS) {
+                    Text(stringResource(R.string.editor_maxHint), color = FlickoColors.TextTertiary, fontSize = 12.sp)
+                }
+                if (sound != null) {
+                    Text(
+                        "♪ " + sound.displayTitle,
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(FlickoColors.SurfaceRaised)
+                            .padding(12.dp),
+                    )
+                }
+                Text(stringResource(R.string.editor_filters), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    VideoFilter.entries.forEach { filter ->
                         Text(
-                            stringResource(position.titleRes),
+                            stringResource(filter.titleRes),
                             color = Color.White,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (style.textPosition == position) FlickoColors.Brand else FlickoColors.SurfaceRaised)
-                                .clickable { style = style.copy(textPosition = position) }
+                                .clip(RoundedCornerShape(50))
+                                .background(if (style.filter == filter) FlickoColors.Brand else FlickoColors.SurfaceRaised)
+                                .clickable { style = style.copy(filter = filter) }
                                 .padding(horizontal = 14.dp, vertical = 8.dp),
                         )
+                    }
+                }
+                Text(stringResource(R.string.editor_text), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = style.text,
+                    onValueChange = { style = style.copy(text = it.take(EditStyle.TEXT_LIMIT)) },
+                    placeholder = { Text(stringResource(R.string.editor_textPlaceholder)) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = FlickoColors.Brand,
+                        unfocusedBorderColor = FlickoColors.Divider,
+                        cursorColor = FlickoColors.Brand,
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (style.trimmedText.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextPosition.entries.forEach { position ->
+                            Text(
+                                stringResource(position.titleRes),
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (style.textPosition == position) FlickoColors.Brand else FlickoColors.SurfaceRaised)
+                                    .clickable { style = style.copy(textPosition = position) }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                            )
+                        }
                     }
                 }
             }

@@ -76,6 +76,7 @@ fun ProfileScreen(
     onEditProfile: () -> Unit,
     onSettings: () -> Unit,
     onMessage: (() -> Unit)? = null,
+    onStats: () -> Unit = {},
 ) {
     val store = LocalAppStore.current
     val isMe = userId == store.myId
@@ -188,6 +189,7 @@ fun ProfileScreen(
                     onEditProfile = onEditProfile,
                     onSettings = onSettings,
                     onMessage = onMessage,
+                    onStats = onStats,
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -235,6 +237,7 @@ private fun ProfileHeader(
     onEditProfile: () -> Unit,
     onSettings: () -> Unit,
     onMessage: (() -> Unit)?,
+    onStats: () -> Unit,
 ) {
     val store = LocalAppStore.current
     val profile = store.user(userId)
@@ -276,6 +279,7 @@ private fun ProfileHeader(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (isMe) {
                 SecondaryButton(stringResource(R.string.profile_edit), onClick = onEditProfile)
+                SecondaryButton(stringResource(R.string.stats_title), onClick = onStats)
                 SecondaryButton(stringResource(R.string.settings_title), onClick = onSettings)
             } else {
                 val following = store.isFollowing(userId)

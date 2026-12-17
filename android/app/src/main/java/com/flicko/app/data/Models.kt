@@ -259,6 +259,8 @@ data class ChatMessage(
     val isRead: Boolean,
     /** ข้อความที่กำลังส่ง (ยังไม่ถึงเซิร์ฟเวอร์) */
     val isPending: Boolean = false,
+    /** อีโมจิที่ผู้รับกดให้ข้อความนี้ */
+    val reaction: String? = null,
 ) {
     companion object {
         fun fromJson(json: JSONObject): ChatMessage = ChatMessage(
@@ -268,6 +270,7 @@ data class ChatMessage(
             body = json.optStringOrNull("body") ?: "",
             createdAtMillis = parseTime(json.optStringOrNull("created_at")),
             isRead = json.optStringOrNull("read_at") != null,
+            reaction = json.optStringOrNull("reaction"),
         )
     }
 }
@@ -308,5 +311,91 @@ data class ModerationItem(
             commentId = json.optStringOrNull("comment_id"),
             commentText = json.optStringOrNull("comment_text"),
         )
+    }
+}
+
+/** สติกเกอร์อีโมจิ: ข้อความที่มีแต่อีโมจิ 1–3 ตัว แสดงตัวใหญ่ */
+object EmojiSticker {
+    val commentPicks = listOf("❤️", "😂", "😍", "🔥", "👏", "😮", "😢", "🙏")
+    val reactions = listOf("❤️", "😂", "😮", "😢", "🔥", "👍")
+
+    fun isSticker(text: String): Boolean {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return false
+        var count = 0
+        val iterator = java.text.BreakIterator.getCharacterInstance()
+        iterator.setText(trimmed)
+        var start = iterator.first()
+        var end = iterator.next()
+        while (end != java.text.BreakIterator.DONE) {
+            val cluster = trimmed.substring(start, end)
+            if (!isEmojiCluster(cluster)) return false
+            count += 1
+            if (count > 3) return false
+            start = end
+            end = iterator.next()
+        }
+        return count in 1..3
+    }
+
+    private fun isEmojiCluster(cluster: String): Boolean {
+        val first = cluster.codePointAt(0)
+        val type = Character.getType(first)
+        return type == Character.OTHER_SYMBOL.toInt() || type == Character.SURROGATE.toInt() || first >= 0x1F000
+    }
+}
+
+/** สถิติครีเอเตอร์ (RPC creator_stats) */
+data class CreatorStats(
+    val totalViews: Int,
+    val totalLikes: Int,
+    val totalComments: Int,
+    val followers: Int,
+    val videoCount: Int,
+    val days: List<Day>,
+    val top: List<TopVideo>,
+) {
+    data class Day(val day: String, val views: Int, val followers: Int) {
+        /** "2026-12-18" → "18/12" */
+        val shortLabel: String
+            get() {
+                val parts = day.split("-")
+                return if (parts.size == 3) "${parts[2].toIntOrNull() ?: 0}/${parts[1].toIntOrNull() ?: 0}" else day
+            }
+    }
+
+    data class TopVideo(val id: String, val thumbnailUrl: String?, val caption: String, val viewCount: Int, val likeCount: Int)
+
+    val viewsLast7: Int get() = days.takeLast(7).sumOf { it.views }
+    val newFollowersLast7: Int get() = days.takeLast(7).sumOf { it.followers }
+
+    companion object {
+        fun fromJson(json: JSONObject): CreatorStats {
+            val daysArray = json.optJSONArray("days")
+            val topArray = json.optJSONArray("top")
+            return CreatorStats(
+                totalViews = json.optInt("total_views", 0),
+                totalLikes = json.optInt("total_likes", 0),
+                totalComments = json.optInt("total_comments", 0),
+                followers = json.optInt("followers", 0),
+                videoCount = json.optInt("video_count", 0),
+                days = (0 until (daysArray?.length() ?: 0)).mapNotNull { index ->
+                    daysArray?.optJSONObject(index)?.let {
+                        Day(it.optString("day"), it.optInt("views", 0), it.optInt("followers", 0))
+                    }
+                },
+                top = (0 until (topArray?.length() ?: 0)).mapNotNull { index ->
+                    topArray?.optJSONObject(index)?.let {
+                        TopVideo(
+                            id = it.optString("id"),
+                            thumbnailUrl = it.optStringOrNull("thumbnail_url"),
+                            caption = it.optStringOrNull("caption") ?: "",
+                            viewCount = it.optInt("view_count", 0),
+                            likeCount = it.optInt("like_count", 0),
+                        )
+                    }
+                },
+            )
+        }
     }
 }

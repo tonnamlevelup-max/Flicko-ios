@@ -65,7 +65,7 @@ settings.language	Language	ภาษา
 settings.about	About	เกี่ยวกับ
 settings.version	Version	เวอร์ชัน
 settings.phase	Build	รุ่นทดสอบ
-settings.phaseValue	Phase 6 · creator tools	เฟส 6 · เครื่องมือครีเอเตอร์
+settings.phaseValue	Phase 7 · remix & stats	เฟส 7 · รีมิกซ์และสถิติ
 auth.signIn	Sign in	เข้าสู่ระบบ
 auth.signUp	Sign up	สมัครสมาชิก
 auth.signInTitle	Welcome back! Sign in to keep watching.	ยินดีต้อนรับกลับ! เข้าสู่ระบบเพื่อดูต่อ
@@ -232,3 +232,18 @@ editor.textPos.top	Top	บน
 editor.textPos.center	Middle	กลาง
 editor.textPos.bottom	Bottom	ล่าง
 sound.use	Use this sound	ใช้เสียงนี้
+remix.duet	Duet	Duet (อัดคู่)
+remix.stitch	Stitch	Stitch (ต่อคลิป)
+remix.duetWith	Duet with @%@	Duet กับ @%@
+remix.stitchWith	Stitch with @%@	Stitch กับ @%@
+remix.stitchHint	Stitch: the first 5s of @%@ plays before your clip	Stitch: 5 วินาทีแรกของ @%@ จะเล่นก่อนคลิปของคุณ
+stats.title	Stats	สถิติ
+stats.views	Views	ยอดวิว
+stats.likes	Likes	ถูกใจ
+stats.followers	Followers	ผู้ติดตาม
+stats.comments	Comments	คอมเมนต์
+stats.viewsChart	Views, last 14 days	ยอดวิว 14 วันล่าสุด
+stats.last7	%@ views in the last 7 days	7 วันล่าสุด %@ วิว
+stats.newFollowers7	+%@ new followers this week	ผู้ติดตามใหม่ +%@ คนในสัปดาห์นี้
+stats.topVideos	Top videos	คลิปยอดนิยม
+stats.note	Daily views are counted from version 0.7.0 onward (Thailand time).	ยอดวิวรายวันเริ่มนับตั้งแต่เวอร์ชัน 0.7.0 (เวลาประเทศไทย)

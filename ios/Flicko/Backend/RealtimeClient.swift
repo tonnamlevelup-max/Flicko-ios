@@ -55,7 +55,9 @@ final class RealtimeClient {
         let topic: String = "realtime:flicko-inbox-\(userID)"
         let changes: [[String: Any]] = [
             ["event": "INSERT", "schema": "public", "table": "messages", "filter": "recipient_id=eq.\(userID)"],
-            ["event": "INSERT", "schema": "public", "table": "notifications", "filter": "recipient_id=eq.\(userID)"]
+            ["event": "INSERT", "schema": "public", "table": "notifications", "filter": "recipient_id=eq.\(userID)"],
+            // อีกฝั่งกดอีโมจิให้ข้อความที่เราส่ง
+            ["event": "UPDATE", "schema": "public", "table": "messages", "filter": "sender_id=eq.\(userID)"]
         ]
         let joinRef: String = nextRef()
         try await send(task, [

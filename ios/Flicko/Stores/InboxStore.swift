@@ -153,4 +153,24 @@ final class InboxStore: ObservableObject {
             return false
         }
     }
+
+    /// กดอีโมจิให้ข้อความที่ได้รับ (nil = เอาออก) เปลี่ยนบนจอทันที แล้วค่อยส่งไปเซิร์ฟเวอร์
+    func react(to message: ChatMessage, otherID: String, reaction: String?) async {
+        guard message.recipientID == myID else { return }
+        let previous: String? = message.reaction
+        setReaction(reaction, messageID: message.id, otherID: otherID)
+        do {
+            let value: Any = reaction ?? NSNull()
+            try await api.rpc("react_message", body: JSONBody.make(["p_message": message.id, "p_reaction": value]))
+        } catch {
+            setReaction(previous, messageID: message.id, otherID: otherID)
+        }
+    }
+
+    private func setReaction(_ reaction: String?, messageID: String, otherID: String) {
+        guard var list = threads[otherID], let index = list.firstIndex(where: { $0.id == messageID }) else { return }
+        list[index].reaction = reaction
+        threads[otherID] = list
+    }
+
 }

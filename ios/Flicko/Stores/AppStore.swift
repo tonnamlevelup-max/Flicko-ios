@@ -308,6 +308,18 @@ final class AppStore: ObservableObject {
         }
     }
 
+    // MARK: - Creator stats
+
+    /// คืน nil ถ้าโหลดไม่ได้
+    func creatorStats() async -> CreatorStats? {
+        do {
+            let data: Data = try await api.rpcData("creator_stats", body: Data("{}".utf8))
+            return try JSONDecoder().decode(CreatorStats.self, from: data)
+        } catch {
+            return nil
+        }
+    }
+
     // MARK: - Moderation (ผู้ดูแล)
 
     @Published private(set) var isAdmin: Bool = false

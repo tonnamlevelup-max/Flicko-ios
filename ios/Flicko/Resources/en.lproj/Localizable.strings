@@ -66,7 +66,7 @@
 "settings.about" = "About";
 "settings.version" = "Version";
 "settings.phase" = "Build";
-"settings.phaseValue" = "Phase 6 · creator tools";
+"settings.phaseValue" = "Phase 7 · remix & stats";
 "auth.signIn" = "Sign in";
 "auth.signUp" = "Sign up";
 "auth.signInTitle" = "Welcome back! Sign in to keep watching.";
@@ -233,3 +233,18 @@
 "editor.textPos.center" = "Middle";
 "editor.textPos.bottom" = "Bottom";
 "sound.use" = "Use this sound";
+"remix.duet" = "Duet";
+"remix.stitch" = "Stitch";
+"remix.duetWith" = "Duet with @%@";
+"remix.stitchWith" = "Stitch with @%@";
+"remix.stitchHint" = "Stitch: the first 5s of @%@ plays before your clip";
+"stats.title" = "Stats";
+"stats.views" = "Views";
+"stats.likes" = "Likes";
+"stats.followers" = "Followers";
+"stats.comments" = "Comments";
+"stats.viewsChart" = "Views, last 14 days";
+"stats.last7" = "%@ views in the last 7 days";
+"stats.newFollowers7" = "+%@ new followers this week";
+"stats.topVideos" = "Top videos";
+"stats.note" = "Daily views are counted from version 0.7.0 onward (Thailand time).";

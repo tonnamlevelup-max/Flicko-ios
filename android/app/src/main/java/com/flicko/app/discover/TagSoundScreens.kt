@@ -52,6 +52,7 @@ import com.flicko.app.ui.VideoGridCell
 sealed interface FeedLink {
     data class Tag(val tag: String) : FeedLink
     data class Sound(val title: String, val artist: String, val hue: Float) : FeedLink
+    data class Remix(val choice: com.flicko.app.create.RemixChoice) : FeedLink
 
     companion object {
         fun sound(video: Video): FeedLink = Sound(video.soundTitle, video.soundArtist, video.soundHue)

@@ -6,6 +6,10 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.OverlaySettings
+import androidx.media3.common.VideoCompositorSettings
+import androidx.media3.common.util.Size
+import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
@@ -115,6 +119,97 @@ object VideoProcessing {
         return EditedMediaItem.Builder(builder.build())
             .setEffects(Effects(listOf(), listOf(Presentation.createForHeight(960))))
             .build()
+    }
+
+    // ---------- Duet / Stitch ----------
+
+    private const val REMIX_WIDTH = 540
+    private const val REMIX_HEIGHT = 960
+
+    /**
+     * Duet: คลิปเราซ้าย ต้นฉบับขวา (ยาวเท่าคลิปเรา เสียงสองฝั่งผสมกัน)
+     * Stitch: ช่วงแรกของต้นฉบับ (ไม่เกิน 5 วินาที) แล้วต่อด้วยคลิปของเรา
+     */
+    suspend fun exportRemix(context: Context, own: Uri, original: File, remix: RemixChoice): File {
+        val ownMs = durationMs(context, own)
+        val originalUri = Uri.fromFile(original)
+        val originalMs = durationMs(context, originalUri)
+        for (bitrate in listOf(2_500_000, 1_200_000)) {
+            val output = tempFile(context, "flicko-upload", "mp4")
+            val composition = when (remix.kind) {
+                RemixChoice.Kind.Duet -> {
+                    val length = minOf(ownMs, originalMs).coerceAtLeast(1_000L)
+                    Composition.Builder(
+                        listOf(
+                            EditedMediaItemSequence(listOf(duetHalf(own, length))),
+                            EditedMediaItemSequence(listOf(duetHalf(originalUri, length))),
+                        ),
+                    )
+                        .setVideoCompositorSettings(SideBySide)
+                        .build()
+                }
+                RemixChoice.Kind.Stitch -> {
+                    val head = minOf(RemixChoice.STITCH_MS, originalMs).coerceAtLeast(500L)
+                    Composition.Builder(
+                        listOf(EditedMediaItemSequence(listOf(fullFrame(originalUri, 0L, head), fullFrame(own, null, null)))),
+                    ).build()
+                }
+            }
+            export(context, composition, output, bitrate)
+            if (output.length() in 1..MAX_UPLOAD_BYTES) return output
+            output.delete()
+        }
+        throw IllegalStateException("too large")
+    }
+
+    /** ครึ่งจอ: ครอปเป็น 270x960 แล้วยืดเป็น 540x960 (ตัว compositor ย่อกลับเหลือครึ่งจอ) */
+    private fun duetHalf(uri: Uri, lengthMs: Long): EditedMediaItem {
+        val item = MediaItem.Builder()
+            .setUri(uri)
+            .setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder().setStartPositionMs(0).setEndPositionMs(lengthMs).build(),
+            )
+            .build()
+        return EditedMediaItem.Builder(item)
+            .setEffects(
+                Effects(
+                    listOf(),
+                    listOf(
+                        Presentation.createForWidthAndHeight(REMIX_WIDTH / 2, REMIX_HEIGHT, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP),
+                        Presentation.createForWidthAndHeight(REMIX_WIDTH, REMIX_HEIGHT, Presentation.LAYOUT_STRETCH_TO_FIT),
+                    ),
+                ),
+            )
+            .build()
+    }
+
+    private fun fullFrame(uri: Uri, startMs: Long?, endMs: Long?): EditedMediaItem {
+        val builder = MediaItem.Builder().setUri(uri)
+        if (startMs != null && endMs != null) {
+            builder.setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder().setStartPositionMs(startMs).setEndPositionMs(endMs).build(),
+            )
+        }
+        return EditedMediaItem.Builder(builder.build())
+            .setEffects(
+                Effects(
+                    listOf(),
+                    listOf(Presentation.createForWidthAndHeight(REMIX_WIDTH, REMIX_HEIGHT, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)),
+                ),
+            )
+            .build()
+    }
+
+    /** วางลำดับที่ 0 (คลิปเรา) ครึ่งซ้าย ลำดับที่ 1 (ต้นฉบับ) ครึ่งขวา */
+    private object SideBySide : VideoCompositorSettings {
+        override fun getOutputSize(inputSizes: List<Size>): Size = Size(REMIX_WIDTH, REMIX_HEIGHT)
+
+        override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings =
+            StaticOverlaySettings.Builder()
+                .setScale(0.5f, 1f)
+                .setOverlayFrameAnchor(0f, 0f)
+                .setBackgroundFrameAnchor(if (inputId == 0) -0.5f else 0.5f, 0f)
+                .build()
     }
 
     private suspend fun export(context: Context, composition: Composition, output: File, bitrate: Int): Unit =

@@ -18,6 +18,7 @@ struct ProfileView: View {
     @State private var tab: ProfileTab = .videos
     @State private var feedLaunch: FeedLaunch? = nil
     @State private var showEdit: Bool = false
+    @State private var showStats: Bool = false
     @State private var showSettings: Bool = false
     @State private var reportTarget: ReportTarget? = nil
     @State private var confirmBlock: Bool = false
@@ -98,6 +99,10 @@ struct ProfileView: View {
             EditProfileView()
                 .flickoEnvironment(store: store, localizer: loc)
         }
+        .sheet(isPresented: $showStats) {
+            StatsView()
+                .flickoEnvironment(store: store, localizer: loc)
+        }
         .sheet(isPresented: $showSettings) {
             SettingsView()
                 .flickoEnvironment(store: store, localizer: loc)
@@ -154,6 +159,12 @@ struct ProfileView: View {
                     showEdit = true
                 } label: {
                     SecondaryButtonLabel(title: loc.t("profile.edit"))
+                }
+                .buttonStyle(.plain)
+                Button {
+                    showStats = true
+                } label: {
+                    SecondaryButtonLabel(title: loc.t("stats.title"))
                 }
                 .buttonStyle(.plain)
                 Button {

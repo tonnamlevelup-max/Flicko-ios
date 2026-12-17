@@ -357,9 +357,11 @@ struct ChatMessage: Identifiable, Codable, Equatable, Hashable {
     var readAt: Date?
     /// ข้อความที่กำลังส่ง (ยังไม่ถึงเซิร์ฟเวอร์)
     var isPending: Bool
+    /// อีโมจิที่ผู้รับกดให้ข้อความนี้
+    var reaction: String? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, body
+        case id, body, reaction
         case senderID = "sender_id"
         case recipientID = "recipient_id"
         case createdAt = "created_at"
@@ -384,6 +386,7 @@ struct ChatMessage: Identifiable, Codable, Equatable, Hashable {
         body = try c.decodeIfPresent(String.self, forKey: .body) ?? ""
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         readAt = try c.decodeIfPresent(Date.self, forKey: .readAt)
+        reaction = try c.decodeIfPresent(String.self, forKey: .reaction)
         isPending = false
     }
 
@@ -395,5 +398,22 @@ struct ChatMessage: Identifiable, Codable, Equatable, Hashable {
         try c.encode(body, forKey: .body)
         try c.encode(createdAt, forKey: .createdAt)
         try c.encodeIfPresent(readAt, forKey: .readAt)
+        try c.encodeIfPresent(reaction, forKey: .reaction)
+    }
+}
+
+/// สติกเกอร์อีโมจิ: ข้อความที่มีแต่อีโมจิ 1–3 ตัว แสดงตัวใหญ่
+enum EmojiSticker {
+    static let commentPicks: [String] = ["❤️", "😂", "😍", "🔥", "👏", "😮", "😢", "🙏"]
+    static let reactions: [String] = ["❤️", "😂", "😮", "😢", "🔥", "👍"]
+
+    static func isSticker(_ text: String) -> Bool {
+        let trimmed: String = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 3 else { return false }
+        return trimmed.allSatisfy { character in
+            guard let first = character.unicodeScalars.first else { return false }
+            return first.properties.isEmojiPresentation
+                || (first.properties.isEmoji && character.unicodeScalars.count > 1)
+        }
     }
 }

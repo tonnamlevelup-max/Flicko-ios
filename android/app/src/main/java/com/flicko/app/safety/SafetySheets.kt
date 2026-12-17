@@ -48,6 +48,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.flicko.app.R
+import com.flicko.app.create.RemixChoice
+import androidx.compose.material.icons.outlined.ViewColumn
+import androidx.compose.material.icons.outlined.ContentCut
 import com.flicko.app.data.AppStore
 import com.flicko.app.data.LocalAppStore
 import com.flicko.app.data.Video
@@ -60,7 +63,7 @@ data class ReportTarget(val videoId: String? = null, val userId: String? = null,
 /** เมนู "..." ของคลิป: รายงาน, ไม่สนใจ (ซ่อน), บล็อก, ลบ (คลิปของเรา) */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VideoOptionsSheet(video: Video, onDismiss: () -> Unit) {
+fun VideoOptionsSheet(video: Video, onDismiss: () -> Unit, onRemix: ((RemixChoice.Kind) -> Unit)? = null) {
     val store = LocalAppStore.current
     val scope = rememberCoroutineScope()
     val isMine = video.authorId == store.myId
@@ -96,6 +99,10 @@ fun VideoOptionsSheet(video: Video, onDismiss: () -> Unit) {
                     .clip(RoundedCornerShape(14.dp))
                     .background(FlickoColors.SurfaceRaised),
             ) {
+                if (onRemix != null && video.videoUrl.startsWith("http")) {
+                    OptionRow(Icons.Outlined.ViewColumn, stringResource(R.string.remix_duet)) { onRemix(RemixChoice.Kind.Duet) }
+                    OptionRow(Icons.Outlined.ContentCut, stringResource(R.string.remix_stitch)) { onRemix(RemixChoice.Kind.Stitch) }
+                }
                 if (isMine) {
                     OptionRow(Icons.Outlined.Delete, stringResource(R.string.safety_delete), destructive = true) { confirmDelete = true }
                 } else {

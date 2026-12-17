@@ -68,7 +68,7 @@
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
     <string name="settings_phase">Build</string>
-    <string name="settings_phaseValue">Phase 6 · creator tools</string>
+    <string name="settings_phaseValue">Phase 7 · remix &amp; stats</string>
     <string name="auth_signIn">Sign in</string>
     <string name="auth_signUp">Sign up</string>
     <string name="auth_signInTitle">Welcome back! Sign in to keep watching.</string>
@@ -235,4 +235,19 @@
     <string name="editor_textPos_center">Middle</string>
     <string name="editor_textPos_bottom">Bottom</string>
     <string name="sound_use">Use this sound</string>
+    <string name="remix_duet">Duet</string>
+    <string name="remix_stitch">Stitch</string>
+    <string name="remix_duetWith" formatted="true">Duet with @%1$s</string>
+    <string name="remix_stitchWith" formatted="true">Stitch with @%1$s</string>
+    <string name="remix_stitchHint" formatted="true">Stitch: the first 5s of @%1$s plays before your clip</string>
+    <string name="stats_title">Stats</string>
+    <string name="stats_views">Views</string>
+    <string name="stats_likes">Likes</string>
+    <string name="stats_followers">Followers</string>
+    <string name="stats_comments">Comments</string>
+    <string name="stats_viewsChart">Views, last 14 days</string>
+    <string name="stats_last7" formatted="true">%1$s views in the last 7 days</string>
+    <string name="stats_newFollowers7" formatted="true">+%1$s new followers this week</string>
+    <string name="stats_topVideos">Top videos</string>
+    <string name="stats_note">Daily views are counted from version 0.7.0 onward (Thailand time).</string>
 </resources>

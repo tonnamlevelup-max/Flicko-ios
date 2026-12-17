@@ -34,9 +34,13 @@ struct VideoEditorView: View {
                     if let sound = sound {
                         soundBanner(sound)
                     }
-                    trimSection
-                    filterSection
-                    textSection
+                    if let remix = source.remix {
+                        remixBanner(remix)
+                    } else {
+                        trimSection
+                        filterSection
+                        textSection
+                    }
                     captionSection
                     if let errorKey = errorKey {
                         Text(loc.t(errorKey))
@@ -176,6 +180,20 @@ struct VideoEditorView: View {
 
     // MARK: - Sound / Filters / Text
 
+    private func remixBanner(_ remix: RemixChoice) -> some View {
+        let key: String = remix.kind == .duet ? "remix.duetWith" : "remix.stitchWith"
+        return HStack(spacing: 8) {
+            Image(systemName: remix.kind == .duet ? "rectangle.split.2x1" : "scissors")
+                .foregroundStyle(Theme.brand)
+            Text(loc.format(key, remix.username))
+                .font(.system(size: 14, weight: .semibold))
+                .lineLimit(1)
+            Spacer()
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surfaceRaised))
+    }
+
     private func soundBanner(_ sound: SoundChoice) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "music.note")
@@ -245,6 +263,8 @@ struct VideoEditorView: View {
 
     /// พรีวิวฟิลเตอร์/ข้อความแบบสด (รอพิมพ์หยุดก่อนนิดหนึ่ง)
     private func applyPreviewStyle() async {
+        // Duet / Stitch จัดภาพไว้แล้ว ไม่ใส่ฟิลเตอร์ทับ
+        guard source.videoComposition == nil else { return }
         try? await Task.sleep(nanoseconds: 250_000_000)
         guard !Task.isCancelled else { return }
         let composition: AVVideoComposition? = await VideoEffects.composition(for: source.asset, style: style)
@@ -291,11 +311,17 @@ struct VideoEditorView: View {
     private func setUp() {
         if player == nil {
             let item = AVPlayerItem(asset: source.asset)
+            if let composition = source.videoComposition {
+                item.videoComposition = composition
+            }
             let newPlayer = AVPlayer(playerItem: item)
             newPlayer.isMuted = false
             player = newPlayer
             end = min(source.duration, CameraRecorder.maxDuration)
             start = 0
+            if let remix = source.remix, caption.isEmpty {
+                caption = remix.defaultCaption
+            }
             newPlayer.play()
         }
         if let sound = sound, soundPlayer == nil {
@@ -360,15 +386,21 @@ struct VideoEditorView: View {
                 if chosenSound != nil && chosenSoundAsset == nil {
                     throw VideoProcessingError.exportFailed("Sound not ready")
                 }
-                let file: URL = try await VideoProcessing.exportForUpload(
-                    source,
-                    start: trimmedStart,
-                    end: trimmedEnd,
-                    style: chosenStyle,
-                    sound: chosenSoundAsset
-                )
+                let file: URL
+                if source.videoComposition != nil {
+                    file = try await VideoProcessing.exportComposed(source)
+                } else {
+                    file = try await VideoProcessing.exportForUpload(
+                        source,
+                        start: trimmedStart,
+                        end: trimmedEnd,
+                        style: chosenStyle,
+                        sound: chosenSoundAsset
+                    )
+                }
+                let postedSound: SoundChoice? = chosenSound ?? source.remix?.sound
                 let cover: Data? = await VideoProcessing.coverJPEG(from: file, at: 0.3)
-                try await store.postVideo(fileURL: file, cover: cover, caption: text, sound: chosenSound) { stage in
+                try await store.postVideo(fileURL: file, cover: cover, caption: text, sound: postedSound) { stage in
                     switch stage {
                     case .uploadingVideo: stageKey = "editor.stage.uploading"
                     case .uploadingCover: stageKey = "editor.stage.cover"

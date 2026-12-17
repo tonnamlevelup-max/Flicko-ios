@@ -6,6 +6,7 @@ import UIKit
 /// หน้าสร้างคลิป: อัดด้วยกล้อง (กดค้าง = อัดระหว่างกด, แตะ = เริ่ม/หยุด) หรือเลือกจากคลังรูป
 struct CreateView: View {
     var sound: SoundChoice? = nil
+    var remix: RemixChoice? = nil
 
     @EnvironmentObject private var loc: Localizer
     @Environment(\.dismiss) private var dismiss
@@ -21,13 +22,16 @@ struct CreateView: View {
     @State private var pressStartedAt: Date? = nil
     @State private var startedByThisPress: Bool = false
     @State private var soundPlayer: AVPlayer? = nil
+    @State private var remixAsset: AVAsset? = nil
+    @State private var remixPlayer: AVPlayer? = nil
+    @State private var remixDuration: Double = 0
 
     var body: some View {
         ZStack {
             if let source = editorSource {
                 VideoEditorView(
                     source: source,
-                    sound: sound,
+                    sound: remix == nil ? sound : nil,
                     onBack: { editorSource = nil },
                     onPosted: { close(discard: true) }
                 )
@@ -35,7 +39,9 @@ struct CreateView: View {
             } else {
                 cameraScreen
                     .overlay(alignment: .top) {
-                        if let sound = sound {
+                        if let remix = remix {
+                            remixBadge(remix)
+                        } else if let sound = sound {
                             soundBadge(sound)
                         }
                     }
@@ -45,9 +51,17 @@ struct CreateView: View {
         .onAppear {
             recorder.start()
             prepareSound()
+            prepareRemix()
         }
         .onChange(of: recorder.isRecording) { _, recording in
             syncSound(recording: recording)
+            syncRemix(recording: recording)
+        }
+        .onChange(of: recorder.totalSeconds) { _, seconds in
+            // Duet ยาวได้ไม่เกินต้นฉบับ / Stitch ต้องเหลือที่ให้ช่วงแรกของต้นฉบับ
+            if let limit = remixLimit, recorder.isRecording, seconds >= limit {
+                recorder.stopRecording()
+            }
         }
         .onChange(of: editorSource == nil) { _, inCamera in
             if !inCamera {
@@ -57,6 +71,8 @@ struct CreateView: View {
         .onDisappear {
             soundPlayer?.pause()
             soundPlayer = nil
+            remixPlayer?.pause()
+            remixPlayer = nil
             recorder.stop()
             AudioSessionConfigurator.configure()
         }
@@ -110,8 +126,22 @@ struct CreateView: View {
     private var cameraLayer: some View {
         switch recorder.status {
         case .ready:
-            CameraPreview(session: recorder.session)
+            if remix?.kind == .duet {
+                // Duet: กล้องเราซ้าย ต้นฉบับขวา
+                HStack(spacing: 0) {
+                    CameraPreview(session: recorder.session)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipped()
+                    PlayerLayerView(player: remixPlayer)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color.black)
+                        .clipped()
+                }
                 .ignoresSafeArea()
+            } else {
+                CameraPreview(session: recorder.session)
+                    .ignoresSafeArea()
+            }
         case .denied:
             messageLayer(icon: "video.slash.fill", key: "create.cameraDenied", showSettings: true)
         case .unavailable:
@@ -312,7 +342,7 @@ struct CreateView: View {
         Task {
             do {
                 let source: EditorSource = try await VideoProcessing.merge(urls)
-                editorSource = source
+                editorSource = try await applyRemix(source)
             } catch {
                 errorKey = "create.prepareFailed"
             }
@@ -333,7 +363,7 @@ struct CreateView: View {
                     errorKey = "create.prepareFailed"
                     return
                 }
-                editorSource = try await VideoProcessing.load(movie.url)
+                editorSource = try await applyRemix(try await VideoProcessing.load(movie.url))
             } catch {
                 errorKey = "create.prepareFailed"
             }
@@ -454,6 +484,78 @@ extension CreateView {
             audio.play()
         } else {
             audio.pause()
+        }
+    }
+}
+
+
+// MARK: - Duet / Stitch
+extension CreateView {
+    /// เวลาที่อัดได้สูงสุด (nil = ใช้ค่าปกติ 60 วินาที)
+    var remixLimit: Double? {
+        guard let remix = remix else { return nil }
+        switch remix.kind {
+        case .duet:
+            return remixDuration > 0 ? min(CameraRecorder.maxDuration, remixDuration) : nil
+        case .stitch:
+            return CameraRecorder.maxDuration - RemixChoice.stitchSeconds
+        }
+    }
+
+    func remixBadge(_ remix: RemixChoice) -> some View {
+        let key: String = remix.kind == .duet ? "remix.duetWith" : "remix.stitchHint"
+        return HStack(spacing: 6) {
+            Image(systemName: remix.kind == .duet ? "rectangle.split.2x1" : "scissors")
+                .font(.system(size: 13, weight: .bold))
+            Text(loc.format(key, remix.username))
+                .font(.system(size: 13, weight: .semibold))
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+        }
+        .foregroundStyle(Color.white)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Capsule().fill(Color.black.opacity(0.55)))
+        .padding(.top, 64)
+        .padding(.horizontal, 60)
+        .allowsHitTesting(false)
+    }
+
+    func prepareRemix() {
+        guard let remix = remix, remixAsset == nil else { return }
+        Task {
+            let local: URL = await VideoCache.shared.prefetch(remix.sourceURL) ?? remix.sourceURL
+            let asset = AVURLAsset(url: local)
+            remixAsset = asset
+            if let duration = try? await asset.load(.duration) {
+                remixDuration = duration.seconds
+            }
+            if remix.kind == .duet {
+                remixPlayer = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+            }
+        }
+    }
+
+    func syncRemix(recording: Bool) {
+        guard let player = remixPlayer else { return }
+        if recording {
+            let offset: Double = recorder.recordedSeconds
+            player.seek(to: CMTime(seconds: offset, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+            player.play()
+        } else {
+            player.pause()
+        }
+    }
+
+    /// คลิปที่อัด/เลือกเสร็จแล้ว → ประกอบเป็น Duet หรือ Stitch
+    func applyRemix(_ own: EditorSource) async throws -> EditorSource {
+        guard let remix = remix else { return own }
+        guard let original = remixAsset else { throw VideoProcessingError.exportFailed("Original not ready") }
+        switch remix.kind {
+        case .duet:
+            return try await VideoProcessing.duet(own: own.asset, original: original, remix: remix)
+        case .stitch:
+            return try await VideoProcessing.stitch(own: own.asset, original: original, remix: remix)
         }
     }
 }

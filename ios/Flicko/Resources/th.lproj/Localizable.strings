@@ -66,7 +66,7 @@
 "settings.about" = "เกี่ยวกับ";
 "settings.version" = "เวอร์ชัน";
 "settings.phase" = "รุ่นทดสอบ";
-"settings.phaseValue" = "เฟส 6 · เครื่องมือครีเอเตอร์";
+"settings.phaseValue" = "เฟส 7 · รีมิกซ์และสถิติ";
 "auth.signIn" = "เข้าสู่ระบบ";
 "auth.signUp" = "สมัครสมาชิก";
 "auth.signInTitle" = "ยินดีต้อนรับกลับ! เข้าสู่ระบบเพื่อดูต่อ";
@@ -233,3 +233,18 @@
 "editor.textPos.center" = "กลาง";
 "editor.textPos.bottom" = "ล่าง";
 "sound.use" = "ใช้เสียงนี้";
+"remix.duet" = "Duet (อัดคู่)";
+"remix.stitch" = "Stitch (ต่อคลิป)";
+"remix.duetWith" = "Duet กับ @%@";
+"remix.stitchWith" = "Stitch กับ @%@";
+"remix.stitchHint" = "Stitch: 5 วินาทีแรกของ @%@ จะเล่นก่อนคลิปของคุณ";
+"stats.title" = "สถิติ";
+"stats.views" = "ยอดวิว";
+"stats.likes" = "ถูกใจ";
+"stats.followers" = "ผู้ติดตาม";
+"stats.comments" = "คอมเมนต์";
+"stats.viewsChart" = "ยอดวิว 14 วันล่าสุด";
+"stats.last7" = "7 วันล่าสุด %@ วิว";
+"stats.newFollowers7" = "ผู้ติดตามใหม่ +%@ คนในสัปดาห์นี้";
+"stats.topVideos" = "คลิปยอดนิยม";
+"stats.note" = "ยอดวิวรายวันเริ่มนับตั้งแต่เวอร์ชัน 0.7.0 (เวลาประเทศไทย)";
