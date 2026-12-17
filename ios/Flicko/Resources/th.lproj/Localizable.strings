@@ -266,3 +266,6 @@
 "follow.removed" = "เอาผู้ติดตามออกแล้ว";
 "follow.friends" = "เพื่อน";
 "follow.followBack" = "ติดตามกลับ";
+"common.ok" = "ตกลง";
+"likes.title" = "ยอดถูกใจทั้งหมด";
+"likes.body" = "%@ ได้รับยอดถูกใจรวม %@ ครั้งจากทุกคลิป";

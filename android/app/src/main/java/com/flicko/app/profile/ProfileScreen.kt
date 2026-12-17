@@ -1,5 +1,8 @@
 package com.flicko.app.profile
 
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -244,6 +247,14 @@ private fun ProfileHeader(
 ) {
     val store = LocalAppStore.current
     val profile = store.user(userId)
+    var showTotalLikes by remember { mutableStateOf(false) }
+    if (showTotalLikes) {
+        TotalLikesDialog(
+            username = profile?.username ?: "",
+            total = store.totalLikes(userId),
+            onClose = { showTotalLikes = false },
+        )
+    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -276,7 +287,7 @@ private fun ProfileHeader(
             StatDivider()
             Stat(store.followerCount(userId), stringResource(R.string.profile_followers)) { onOpenFollows("followers") }
             StatDivider()
-            Stat(store.totalLikes(userId), stringResource(R.string.profile_likes))
+            Stat(store.totalLikes(userId), stringResource(R.string.profile_likes)) { showTotalLikes = true }
         }
         Spacer(modifier = Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -459,6 +470,68 @@ private fun EmptyGrid(tab: ProfileTab, isMe: Boolean) {
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
             )
+        }
+    }
+}
+
+/** การ์ด "ยอดถูกใจทั้งหมด" เมื่อแตะตัวเลขถูกใจในโปรไฟล์ (ภาพประกอบของ Flicko เอง) */
+@Composable
+private fun TotalLikesDialog(username: String, total: Int, onClose: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .widthIn(max = 320.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(FlickoColors.SurfaceRaised),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .padding(top = 28.dp)
+                    .size(128.dp)
+                    .clip(CircleShape)
+                    .background(FlickoColors.Brand.copy(alpha = 0.18f)),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(96.dp)
+                        .clip(CircleShape)
+                        .background(FlickoColors.BrandSecondary.copy(alpha = 0.18f)),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Favorite,
+                        contentDescription = null,
+                        tint = FlickoColors.Brand,
+                        modifier = Modifier.size(64.dp),
+                    )
+                }
+            }
+            Text(
+                stringResource(R.string.likes_title),
+                color = Color.White,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier.padding(top = 18.dp),
+            )
+            Text(
+                stringResource(R.string.likes_body, username, java.text.NumberFormat.getIntegerInstance().format(total)),
+                color = FlickoColors.TextSecondary,
+                fontSize = 16.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 22.dp),
+            )
+            HorizontalDivider(color = FlickoColors.Divider, thickness = 0.5.dp)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .clickable(onClick = onClose),
+            ) {
+                Text(stringResource(R.string.common_ok), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

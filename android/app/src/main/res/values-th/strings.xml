@@ -267,4 +267,7 @@
     <string name="follow_removed">เอาผู้ติดตามออกแล้ว</string>
     <string name="follow_friends">เพื่อน</string>
     <string name="follow_followBack">ติดตามกลับ</string>
+    <string name="common_ok">ตกลง</string>
+    <string name="likes_title">ยอดถูกใจทั้งหมด</string>
+    <string name="likes_body" formatted="true">%1$s ได้รับยอดถูกใจรวม %2$s ครั้งจากทุกคลิป</string>
 </resources>

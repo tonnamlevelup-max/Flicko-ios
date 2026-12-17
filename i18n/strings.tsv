@@ -265,3 +265,6 @@ follow.remove	Remove this follower	เอาผู้ติดตามคนน
 follow.removed	Follower removed	เอาผู้ติดตามออกแล้ว
 follow.friends	Friends	เพื่อน
 follow.followBack	Follow back	ติดตามกลับ
+common.ok	OK	ตกลง
+likes.title	Total likes	ยอดถูกใจทั้งหมด
+likes.body	%@ received a total of %@ likes across all videos	%@ ได้รับยอดถูกใจรวม %@ ครั้งจากทุกคลิป

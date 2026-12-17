@@ -19,6 +19,7 @@ struct ProfileView: View {
     @State private var feedLaunch: FeedLaunch? = nil
     @State private var showEdit: Bool = false
     @State private var showStats: Bool = false
+    @State private var showTotalLikes: Bool = false
     @State private var showSettings: Bool = false
     @State private var reportTarget: ReportTarget? = nil
     @State private var confirmBlock: Bool = false
@@ -31,7 +32,7 @@ struct ProfileView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                ProfileHeader(userID: userID)
+                ProfileHeader(userID: userID, onLikes: { showTotalLikes = true })
                     .padding(.top, 12)
                 actionRow
                     .padding(.top, 16)
@@ -44,6 +45,17 @@ struct ProfileView: View {
             }
         }
         .background(Theme.background)
+        .overlay {
+            if showTotalLikes {
+                TotalLikesDialog(
+                    username: profile?.username ?? "",
+                    total: store.totalLikes(userID),
+                    onClose: { showTotalLikes = false }
+                )
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.18), value: showTotalLikes)
         .refreshable {
             await reload()
         }
@@ -339,6 +351,7 @@ struct ProfileView: View {
 
 struct ProfileHeader: View {
     let userID: String
+    var onLikes: () -> Void = {}
 
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var loc: Localizer
@@ -364,7 +377,10 @@ struct ProfileHeader: View {
                 }
                 .buttonStyle(.plain)
                 divider
-                stat(value: store.totalLikes(userID), label: loc.t("profile.likes"))
+                Button(action: onLikes) {
+                    stat(value: store.totalLikes(userID), label: loc.t("profile.likes"))
+                }
+                .buttonStyle(.plain)
             }
             .padding(.top, 6)
         }
@@ -462,5 +478,80 @@ struct VideoGridCell: View {
                 .shadow(color: Color.black.opacity(0.6), radius: 2)
                 .padding(6)
             }
+    }
+}
+
+/// การ์ด "ยอดถูกใจทั้งหมด" เมื่อแตะตัวเลขถูกใจในโปรไฟล์ (ภาพประกอบของ Flicko เอง)
+struct TotalLikesDialog: View {
+    let username: String
+    let total: Int
+    let onClose: () -> Void
+
+    @EnvironmentObject private var loc: Localizer
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.55)
+                .ignoresSafeArea()
+                .onTapGesture(perform: onClose)
+            VStack(spacing: 0) {
+                artwork
+                    .padding(.top, 28)
+                Text(loc.t("likes.title"))
+                    .font(.system(size: 22, weight: .heavy))
+                    .padding(.top, 18)
+                Text(loc.format("likes.body", username, total.formatted()))
+                    .font(.system(size: 16))
+                    .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 8)
+                    .padding(.bottom, 22)
+                Rectangle()
+                    .fill(Theme.divider)
+                    .frame(height: 0.5)
+                Button(action: onClose) {
+                    Text(loc.t("common.ok"))
+                        .font(.system(size: 17, weight: .bold))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 54)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .foregroundStyle(Color.white)
+            .frame(maxWidth: 320)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.surfaceRaised))
+            .padding(.horizontal, 32)
+        }
+    }
+
+    /// หัวใจไล่สีแบรนด์ในวงกลม มีประกายรอบ ๆ
+    private var artwork: some View {
+        ZStack {
+            Circle()
+                .fill(Theme.brand.opacity(0.18))
+                .frame(width: 128, height: 128)
+            Circle()
+                .fill(Theme.brandSecondary.opacity(0.18))
+                .frame(width: 96, height: 96)
+            Image(systemName: "heart.fill")
+                .font(.system(size: 58, weight: .bold))
+                .foregroundStyle(Theme.brandGradient)
+                .shadow(color: Theme.brand.opacity(0.5), radius: 12, x: 0, y: 6)
+            Image(systemName: "sparkle")
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(Theme.brandSecondary)
+                .offset(x: 58, y: -44)
+            Image(systemName: "sparkle")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(Theme.brandPink)
+                .offset(x: -60, y: -30)
+            Image(systemName: "sparkle")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(Color.white.opacity(0.8))
+                .offset(x: -44, y: 50)
+        }
+        .frame(height: 140)
     }
 }

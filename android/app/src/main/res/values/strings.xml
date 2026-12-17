@@ -268,4 +268,7 @@
     <string name="follow_removed">Follower removed</string>
     <string name="follow_friends">Friends</string>
     <string name="follow_followBack">Follow back</string>
+    <string name="common_ok">OK</string>
+    <string name="likes_title">Total likes</string>
+    <string name="likes_body" formatted="true">%1$s received a total of %2$s likes across all videos</string>
 </resources>

@@ -266,3 +266,6 @@
 "follow.removed" = "Follower removed";
 "follow.friends" = "Friends";
 "follow.followBack" = "Follow back";
+"common.ok" = "OK";
+"likes.title" = "Total likes";
+"likes.body" = "%@ received a total of %@ likes across all videos";
