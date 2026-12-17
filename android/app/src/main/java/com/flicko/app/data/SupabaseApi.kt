@@ -227,6 +227,81 @@ class SupabaseApi(private val secure: SecureStore) {
         send("POST", "rest/v1/rpc/$function", body = body.toString())
     }
 
+    // ---------- Storage ----------
+
+    /** อัปโหลดไฟล์ไปที่ bucket (โฟลเดอร์แรกต้องเป็น user id ตาม policy) */
+    suspend fun upload(bucket: String, path: String, file: java.io.File, contentType: String) {
+        upload(bucket, path, file.length(), contentType) { output -> file.inputStream().use { it.copyTo(output) } }
+    }
+
+    suspend fun upload(bucket: String, path: String, bytes: ByteArray, contentType: String) {
+        upload(bucket, path, bytes.size.toLong(), contentType) { output -> output.write(bytes) }
+    }
+
+    private suspend fun upload(
+        bucket: String,
+        path: String,
+        length: Long,
+        contentType: String,
+        isRetry: Boolean = false,
+        writer: (java.io.OutputStream) -> Unit,
+    ) {
+        val current = config ?: throw ApiException.NotConfigured()
+        val token = validSession().accessToken
+        val url = current.url + "/storage/v1/object/$bucket/$path"
+        val (status, text) = withContext(Dispatchers.IO) {
+            val connection = try {
+                (URL(url).openConnection() as HttpURLConnection)
+            } catch (e: IOException) {
+                throw ApiException.Network(e.message ?: "network error")
+            }
+            try {
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 20_000
+                connection.readTimeout = 300_000
+                connection.doOutput = true
+                connection.setFixedLengthStreamingMode(length)
+                connection.setRequestProperty("apikey", current.key)
+                connection.setRequestProperty("Authorization", "Bearer $token")
+                connection.setRequestProperty("Content-Type", contentType)
+                connection.setRequestProperty("x-upsert", "false")
+                connection.setRequestProperty("cache-control", "max-age=31536000")
+                connection.outputStream.use { writer(it) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                code to (stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "")
+            } catch (e: IOException) {
+                throw ApiException.Network(e.message ?: "network error")
+            } finally {
+                connection.disconnect()
+            }
+        }
+        if (status == 401 && !isRetry) {
+            refreshSession()
+            upload(bucket, path, length, contentType, isRetry = true, writer = writer)
+            return
+        }
+        if (status !in 200..299) throw ApiException.Server(status, errorMessage(text))
+    }
+
+    /** ลบทีละไฟล์ (DELETE แบบไม่มี body เพราะ HttpURLConnection ไม่รองรับ DELETE ที่มี body) */
+    suspend fun removeObjects(bucket: String, paths: List<String>) {
+        paths.forEach { path -> runCatching { send("DELETE", "storage/v1/object/$bucket/$path") } }
+    }
+
+    fun publicUrl(bucket: String, path: String): String {
+        val current = config ?: throw ApiException.NotConfigured()
+        return current.url + "/storage/v1/object/public/$bucket/$path"
+    }
+
+    /** เซิร์ฟเวอร์เปิดการล็อกอินด้วย provider นี้หรือยัง (null = เช็กไม่ได้) */
+    suspend fun isProviderEnabled(provider: String): Boolean? = try {
+        val json = JSONObject(send("GET", "auth/v1/settings", authorized = false))
+        json.optJSONObject("external")?.takeIf { it.has(provider) }?.optBoolean(provider)
+    } catch (e: Exception) {
+        null
+    }
+
     // ---------- HTTP ----------
 
     private suspend fun send(
@@ -297,6 +372,14 @@ class SupabaseApi(private val secure: SecureStore) {
 
     companion object {
         const val REDIRECT_URL = "flicko://auth-callback"
+
+        /** ตำแหน่งไฟล์ใน bucket จาก public URL (ใช้ตอนลบคลิป) */
+        fun storagePath(publicUrl: String, bucket: String): String? {
+            val marker = "/storage/v1/object/public/$bucket/"
+            val index = publicUrl.indexOf(marker)
+            if (index < 0) return null
+            return publicUrl.substring(index + marker.length).ifEmpty { null }
+        }
         private const val SESSION_KEY = "auth.session"
     }
 }

@@ -81,14 +81,7 @@ fun VideoGridCell(video: Video, onClick: () -> Unit) {
             .background(FlickoColors.SurfaceRaised)
             .clickable(onClick = onClick),
     ) {
-        VideoSources.thumbnail(video.thumbnail)?.let { res ->
-            Image(
-                painter = painterResource(res),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+        ThumbnailImage(source = video.thumbnail, modifier = Modifier.fillMaxSize())
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier

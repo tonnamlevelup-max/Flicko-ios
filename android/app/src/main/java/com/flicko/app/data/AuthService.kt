@@ -152,8 +152,13 @@ class AuthService(application: Application) : AndroidViewModel(application) {
     }
 
     /** คืน Intent ที่เปิดหน้า Google ในเบราว์เซอร์ (ผลลัพธ์กลับมาทาง deep link flicko://auth-callback) */
-    fun googleSignInIntent(): Intent? {
+    suspend fun googleSignInIntent(): Intent? {
         ensureConfigured()
+        clearError()
+        if (api.isProviderEnabled("google") == false) {
+            errorRes = R.string.auth_error_googleDisabled
+            return null
+        }
         return try {
             val verifier = Pkce.verifier()
             secure.put(VERIFIER_KEY, verifier)

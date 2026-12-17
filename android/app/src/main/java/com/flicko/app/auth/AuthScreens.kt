@@ -41,6 +41,8 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -241,6 +243,7 @@ private fun defaultBirthDate(): LocalDate = LocalDate.now().minusYears(18)
 fun SignInScreen() {
     val auth = LocalAuth.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var isSignUp by rememberSaveable { mutableStateOf(false) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
@@ -324,11 +327,13 @@ fun SignInScreen() {
                 .clip(RoundedCornerShape(12.dp))
                 .border(1.dp, FlickoColors.Divider, RoundedCornerShape(12.dp))
                 .clickable(enabled = !auth.isBusy) {
-                    auth.googleSignInIntent()?.let { intent ->
-                        try {
-                            context.startActivity(intent)
-                        } catch (e: ActivityNotFoundException) {
-                            auth.errorRes = R.string.error_generic
+                    scope.launch {
+                        auth.googleSignInIntent()?.let { intent ->
+                            try {
+                                context.startActivity(intent)
+                            } catch (e: ActivityNotFoundException) {
+                                auth.errorRes = R.string.error_generic
+                            }
                         }
                     }
                 },

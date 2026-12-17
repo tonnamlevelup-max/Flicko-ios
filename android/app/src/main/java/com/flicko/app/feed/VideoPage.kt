@@ -81,6 +81,9 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
 import com.flicko.app.R
 import com.flicko.app.comments.CommentsSheet
+import com.flicko.app.safety.VideoOptionsSheet
+import com.flicko.app.ui.ThumbnailImage
+import androidx.compose.material.icons.filled.MoreHoriz
 import com.flicko.app.data.LocalAppStore
 import com.flicko.app.data.Video
 import com.flicko.app.ui.Avatar
@@ -110,6 +113,7 @@ fun VideoPage(
     val haptic = LocalHapticFeedback.current
     val bursts = remember { mutableStateListOf<HeartBurst>() }
     var showComments by remember { mutableStateOf(false) }
+    var showOptions by remember { mutableStateOf(false) }
     val currentToggle by rememberUpdatedState(onTogglePause)
 
     Box(
@@ -117,14 +121,7 @@ fun VideoPage(
             .fillMaxSize()
             .background(Color.Black),
     ) {
-        VideoSources.thumbnail(video.thumbnail)?.let { res ->
-            Image(
-                painter = painterResource(res),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+        ThumbnailImage(source = video.thumbnail, modifier = Modifier.fillMaxSize())
         if (player != null) {
             PlayerSurface(player = player, modifier = Modifier.fillMaxSize())
         }
@@ -184,6 +181,7 @@ fun VideoPage(
                 video = video,
                 isPlaying = isPlaying,
                 onComment = { showComments = true },
+                onMore = { showOptions = true },
                 onOpenProfile = onOpenProfile,
             )
         }
@@ -191,6 +189,9 @@ fun VideoPage(
 
     if (showComments) {
         CommentsSheet(videoId = video.id, onDismiss = { showComments = false })
+    }
+    if (showOptions) {
+        VideoOptionsSheet(video = video, onDismiss = { showOptions = false })
     }
 }
 
@@ -325,6 +326,7 @@ private fun ActionColumn(
     video: Video,
     isPlaying: Boolean,
     onComment: () -> Unit,
+    onMore: () -> Unit,
     onOpenProfile: ((String) -> Unit)?,
 ) {
     val store = LocalAppStore.current
@@ -413,6 +415,18 @@ private fun ActionColumn(
                 }
                 context.startActivity(Intent.createChooser(send, shareTitle))
             },
+        )
+        Icon(
+            imageVector = Icons.Filled.MoreHoriz,
+            contentDescription = stringResource(R.string.safety_options),
+            tint = Color.White,
+            modifier = Modifier
+                .size(32.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onMore,
+                ),
         )
         SpinningDisc(hue = video.soundHue, isSpinning = isPlaying)
     }

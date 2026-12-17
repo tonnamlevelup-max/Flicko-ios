@@ -398,6 +398,135 @@ class AppStore(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ---------- Posting (เฟส 3) ----------
+
+    enum class PostStage { UploadingVideo, UploadingCover, Publishing }
+
+    /** อัปโหลดคลิป (mp4 ที่บีบแล้ว) + รูปปก แล้วสร้างแถวใน videos */
+    suspend fun postVideo(file: java.io.File, cover: ByteArray?, caption: String, onStage: (PostStage) -> Unit) {
+        val client = requireApi()
+        if (myId.isEmpty()) throw ApiException.NotSignedIn()
+        val folder = myId.lowercase()
+        val name = java.util.UUID.randomUUID().toString().lowercase()
+        val videoPath = "$folder/$name.mp4"
+        val coverPath = "$folder/$name.jpg"
+
+        onStage(PostStage.UploadingVideo)
+        client.upload("videos", videoPath, file, "video/mp4")
+        val videoUrl = client.publicUrl("videos", videoPath)
+
+        var coverUrl: String? = null
+        if (cover != null) {
+            onStage(PostStage.UploadingCover)
+            client.upload("videos", coverPath, cover, "image/jpeg")
+            coverUrl = client.publicUrl("videos", coverPath)
+        }
+
+        onStage(PostStage.Publishing)
+        val row = JSONObject().apply {
+            put("author_id", myId)
+            put("video_url", videoUrl)
+            put("caption", caption.take(2200))
+            put("sound_title", "original sound")
+            put("sound_artist", me.username)
+            put("sound_hue", Math.random())
+            coverUrl?.let { put("thumbnail_url", it) }
+        }
+        try {
+            client.insert("videos", row)
+        } catch (e: Exception) {
+            client.removeObjects("videos", listOf(videoPath, coverPath))
+            throw e
+        }
+        refreshFeeds()
+        loadProfile(myId)
+    }
+
+    suspend fun deleteVideo(video: Video): Boolean = try {
+        val client = requireApi()
+        client.delete("videos", listOf(Q.eq("id", video.id), Q.eq("author_id", myId)))
+        val paths = listOfNotNull(
+            SupabaseApi.storagePath(video.videoUrl, "videos"),
+            video.thumbnail?.let { SupabaseApi.storagePath(it, "videos") },
+        )
+        client.removeObjects("videos", paths)
+        removeVideoLocally(video.id)
+        toastRes = R.string.safety_deleted
+        true
+    } catch (e: Exception) {
+        toastRes = R.string.error_actionFailed
+        false
+    }
+
+    // ---------- Safety (เฟส 3) ----------
+
+    suspend fun report(videoId: String?, userId: String?, commentId: String?, reason: String, details: String): Boolean = try {
+        val row = JSONObject().apply {
+            put("reason", reason)
+            put("details", details.take(500))
+            videoId?.let { put("video_id", it) }
+            userId?.let { put("reported_user_id", it) }
+            commentId?.let { put("comment_id", it) }
+        }
+        requireApi().insert("reports", row)
+        toastRes = R.string.safety_reportThanks
+        true
+    } catch (e: Exception) {
+        toastRes = R.string.error_actionFailed
+        false
+    }
+
+    suspend fun hideVideo(videoId: String) {
+        removeVideoLocally(videoId)
+        try {
+            requireApi().insert("hidden_videos", JSONObject().put("video_id", videoId))
+            toastRes = R.string.safety_hidden
+        } catch (e: Exception) {
+            toastRes = R.string.error_actionFailed
+        }
+    }
+
+    fun isBlocked(userId: String): Boolean = users[userId]?.blockedByMe ?: false
+
+    suspend fun setBlocked(userId: String, blocked: Boolean): Boolean {
+        if (userId == myId || userId.isEmpty()) return false
+        return try {
+            val client = requireApi()
+            if (blocked) {
+                client.insert("blocks", JSONObject().put("blocked_id", userId))
+                runCatching { client.delete("follows", listOf(Q.eq("follower_id", myId), Q.eq("followee_id", userId))) }
+                toastRes = R.string.safety_blocked
+            } else {
+                client.delete("blocks", listOf(Q.eq("blocker_id", myId), Q.eq("blocked_id", userId)))
+                toastRes = R.string.safety_unblocked
+            }
+            followOverride.remove(userId)
+            users[userId]?.let { users[userId] = it.copy(blockedByMe = blocked, followedByMe = if (blocked) false else it.followedByMe) }
+            if (blocked) {
+                videosById.values.filter { it.authorId == userId }.map { it.id }.forEach { removeVideoLocally(it) }
+                profileVideoIds[userId] = emptyList()
+            }
+            refreshFeeds()
+            true
+        } catch (e: Exception) {
+            toastRes = R.string.error_actionFailed
+            false
+        }
+    }
+
+    private fun removeVideoLocally(videoId: String) {
+        forYouIds = forYouIds - videoId
+        followingFeedIds = followingFeedIds - videoId
+        popularIds = popularIds - videoId
+        likedIds = likedIds - videoId
+        savedIds = savedIds - videoId
+        profileVideoIds.keys.toList().forEach { owner ->
+            val ids = profileVideoIds[owner].orEmpty()
+            if (videoId in ids) profileVideoIds[owner] = ids - videoId
+        }
+        videosById.remove(videoId)
+    }
+
     // ---------- Discover ----------
 
     fun hashtagStats(): List<HashtagStat> {
@@ -446,6 +575,8 @@ class AppStore(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
+        val reportReasons = listOf("spam", "nudity", "violence", "harassment", "hate", "minor_safety", "self_harm", "other")
+
         fun hashtags(caption: String): List<String> =
             caption.split(' ', '\n')
                 .filter { it.startsWith("#") }

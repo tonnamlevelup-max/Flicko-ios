@@ -31,6 +31,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.filled.MoreVert
+import com.flicko.app.safety.ConfirmDialog
+import com.flicko.app.safety.ReportSheet
+import com.flicko.app.safety.ReportTarget
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,6 +80,27 @@ fun ProfileScreen(
     val isMe = userId == store.myId
     val profile = store.user(userId)
     var tab by rememberSaveable { mutableStateOf(ProfileTab.Videos) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var reportUser by remember { mutableStateOf(false) }
+    var confirmBlock by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val blocked = !isMe && store.isBlocked(userId)
+
+    if (reportUser) {
+        ReportSheet(ReportTarget(userId = userId), onDismiss = { reportUser = false })
+    }
+    if (confirmBlock) {
+        ConfirmDialog(
+            title = stringResource(R.string.safety_blockConfirm, profile?.username ?: ""),
+            message = stringResource(R.string.safety_blockExplain),
+            confirm = stringResource(R.string.safety_block),
+            onConfirm = {
+                confirmBlock = false
+                scope.launch { store.setBlocked(userId, true) }
+            },
+            onCancel = { confirmBlock = false },
+        )
+    }
 
     LaunchedEffect(userId) {
         store.loadProfile(userId)
@@ -103,6 +134,42 @@ fun ProfileScreen(
                             tint = Color.White,
                         )
                     }
+                } else {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.MoreVert,
+                                contentDescription = stringResource(R.string.safety_options),
+                                tint = Color.White,
+                            )
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.safety_reportUser)) },
+                                onClick = {
+                                    menuOpen = false
+                                    reportUser = true
+                                },
+                            )
+                            if (blocked) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.safety_unblock)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        scope.launch { store.setBlocked(userId, false) }
+                                    },
+                                )
+                            } else {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.safety_block), color = FlickoColors.Brand) },
+                                    onClick = {
+                                        menuOpen = false
+                                        confirmBlock = true
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
             },
         )
@@ -124,7 +191,27 @@ fun ProfileScreen(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 ProfileTabs(isMe = isMe, selected = tab, onSelect = { tab = it })
             }
-            if (gridVideos.isEmpty()) {
+            if (blocked) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 56.dp, start = 32.dp, end = 32.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.safety_blockedProfile),
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                        )
+                        TextButton(onClick = { scope.launch { store.setBlocked(userId, false) } }) {
+                            Text(stringResource(R.string.safety_unblock), color = FlickoColors.Brand, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            } else if (gridVideos.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     EmptyGrid(tab = tab, isMe = isMe)
                 }

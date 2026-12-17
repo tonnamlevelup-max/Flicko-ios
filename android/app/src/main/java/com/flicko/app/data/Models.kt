@@ -19,6 +19,7 @@ data class UserProfile(
     val isVerified: Boolean = false,
     val onboarded: Boolean = true,
     val followedByMe: Boolean = false,
+    val blockedByMe: Boolean = false,
 ) {
     val shownName: String get() = displayName.ifEmpty { username }
 
@@ -36,6 +37,7 @@ data class UserProfile(
             isVerified = json.optBoolean("is_verified", false),
             onboarded = json.optBoolean("onboarded", true),
             followedByMe = json.optBoolean("followed_by_me", false),
+            blockedByMe = json.optBoolean("blocked_by_me", false),
         )
     }
 }
