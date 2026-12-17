@@ -269,3 +269,14 @@
 "common.ok" = "ตกลง";
 "likes.title" = "ยอดถูกใจทั้งหมด";
 "likes.body" = "%@ ได้รับยอดถูกใจรวม %@ ครั้งจากทุกคลิป";
+"share.title" = "ส่งให้";
+"share.search" = "ค้นหาเพื่อน";
+"share.empty" = "ติดตามคนอื่นหรือเริ่มแชตก่อน แล้วจะแชร์คลิปให้เพื่อนได้";
+"share.note" = "พิมพ์ข้อความ (ไม่บังคับ)";
+"share.more" = "อื่น ๆ";
+"share.send" = "ส่ง";
+"share.sendCount" = "ส่ง (%@)";
+"share.sent" = "ส่งแล้ว";
+"share.unavailable" = "คลิปนี้ดูไม่ได้แล้ว";
+"follow.search" = "ค้นหา";
+"follow.noResults" = "ไม่พบรายชื่อที่ค้นหา";

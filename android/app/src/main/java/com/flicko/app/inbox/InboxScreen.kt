@@ -343,7 +343,12 @@ private fun ConversationRow(conversation: Conversation, myId: String, onClick: (
 // ---------- Chat ----------
 
 @Composable
-fun ChatScreen(otherId: String, onBack: () -> Unit, onOpenProfile: (String) -> Unit) {
+fun ChatScreen(
+    otherId: String,
+    onBack: () -> Unit,
+    onOpenProfile: (String) -> Unit,
+    onOpenFeed: (List<com.flicko.app.data.Video>, Int) -> Unit = { _, _ -> },
+) {
     val inbox = LocalInbox.current
     val store = LocalAppStore.current
     val scope = rememberCoroutineScope()
@@ -408,7 +413,11 @@ fun ChatScreen(otherId: String, onBack: () -> Unit, onOpenProfile: (String) -> U
                 }
             }
             items(messages, key = { it.id }) { message ->
-                ChatBubble(message, isMine = message.senderId == store.myId) { reaction ->
+                ChatBubble(
+                    message,
+                    isMine = message.senderId == store.myId,
+                    onOpenVideo = { video -> onOpenFeed(listOf(video), 0) },
+                ) { reaction ->
                     scope.launch { inbox.react(message, otherId, reaction) }
                 }
             }
@@ -486,7 +495,12 @@ fun ChatScreen(otherId: String, onBack: () -> Unit, onOpenProfile: (String) -> U
 }
 
 @Composable
-private fun ChatBubble(message: ChatMessage, isMine: Boolean, onReact: (String?) -> Unit) {
+private fun ChatBubble(
+    message: ChatMessage,
+    isMine: Boolean,
+    onOpenVideo: (com.flicko.app.data.Video) -> Unit,
+    onReact: (String?) -> Unit,
+) {
     val sticker = EmojiSticker.isSticker(message.body)
     var showPicker by remember { mutableStateOf(false) }
     val canReact = !isMine && !message.isPending
@@ -494,7 +508,11 @@ private fun ChatBubble(message: ChatMessage, isMine: Boolean, onReact: (String?)
         horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Box {
+        message.videoId?.let { videoId ->
+            com.flicko.app.feed.SharedVideoCard(videoId = videoId, onOpen = onOpenVideo)
+        }
+        // แชร์คลิปแบบไม่มีข้อความ (🎬) แสดงแค่การ์ดคลิป
+        if (message.videoId == null || message.body != "🎬") Box {
             Text(
                 message.body,
                 color = Color.White,

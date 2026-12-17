@@ -411,6 +411,7 @@ private fun ActionColumn(
         video.caption,
     )
     val shareTitle = stringResource(R.string.action_share)
+    var showShare by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.width(62.dp),
@@ -478,18 +479,15 @@ private fun ActionColumn(
         ActionButton(
             icon = Icons.AutoMirrored.Outlined.Reply,
             mirrored = true,
-            label = CountFormatter.compact(video.shareCount),
+            label = CountFormatter.compact(store.video(video.id)?.shareCount ?: video.shareCount),
             tint = Color.White,
             bounceKey = false,
             contentDescription = shareTitle,
-            onClick = {
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, shareText)
-                }
-                context.startActivity(Intent.createChooser(send, shareTitle))
-            },
+            onClick = { showShare = true },
         )
+        if (showShare) {
+            ShareToFriendsSheet(video = video, shareText = shareText, onDismiss = { showShare = false })
+        }
         Icon(
             imageVector = Icons.Filled.MoreHoriz,
             contentDescription = stringResource(R.string.safety_options),

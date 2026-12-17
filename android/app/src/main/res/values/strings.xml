@@ -271,4 +271,15 @@
     <string name="common_ok">OK</string>
     <string name="likes_title">Total likes</string>
     <string name="likes_body" formatted="true">%1$s received a total of %2$s likes across all videos</string>
+    <string name="share_title">Send to</string>
+    <string name="share_search">Search friends</string>
+    <string name="share_empty">Follow people or start a chat to share videos with friends.</string>
+    <string name="share_note">Add a message (optional)</string>
+    <string name="share_more">More</string>
+    <string name="share_send">Send</string>
+    <string name="share_sendCount" formatted="true">Send (%1$s)</string>
+    <string name="share_sent">Sent</string>
+    <string name="share_unavailable">This video isn\'t available</string>
+    <string name="follow_search">Search</string>
+    <string name="follow_noResults">No matches</string>
 </resources>

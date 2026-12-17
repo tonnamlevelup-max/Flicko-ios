@@ -276,6 +276,8 @@ data class ChatMessage(
     val isPending: Boolean = false,
     /** อีโมจิที่ผู้รับกดให้ข้อความนี้ */
     val reaction: String? = null,
+    /** คลิปที่แชร์มาในแชต */
+    val videoId: String? = null,
 ) {
     companion object {
         fun fromJson(json: JSONObject): ChatMessage = ChatMessage(
@@ -286,6 +288,7 @@ data class ChatMessage(
             createdAtMillis = parseTime(json.optStringOrNull("created_at")),
             isRead = json.optStringOrNull("read_at") != null,
             reaction = json.optStringOrNull("reaction"),
+            videoId = json.optStringOrNull("video_id"),
         )
     }
 }

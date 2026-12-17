@@ -268,3 +268,14 @@ follow.followBack	Follow back	ติดตามกลับ
 common.ok	OK	ตกลง
 likes.title	Total likes	ยอดถูกใจทั้งหมด
 likes.body	%@ received a total of %@ likes across all videos	%@ ได้รับยอดถูกใจรวม %@ ครั้งจากทุกคลิป
+share.title	Send to	ส่งให้
+share.search	Search friends	ค้นหาเพื่อน
+share.empty	Follow people or start a chat to share videos with friends.	ติดตามคนอื่นหรือเริ่มแชตก่อน แล้วจะแชร์คลิปให้เพื่อนได้
+share.note	Add a message (optional)	พิมพ์ข้อความ (ไม่บังคับ)
+share.more	More	อื่น ๆ
+share.send	Send	ส่ง
+share.sendCount	Send (%@)	ส่ง (%@)
+share.sent	Sent	ส่งแล้ว
+share.unavailable	This video isn't available	คลิปนี้ดูไม่ได้แล้ว
+follow.search	Search	ค้นหา
+follow.noResults	No matches	ไม่พบรายชื่อที่ค้นหา

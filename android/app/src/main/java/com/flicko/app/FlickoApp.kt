@@ -339,6 +339,7 @@ private fun RouteScreen(
             otherId = route.otherId,
             onBack = onBack,
             onOpenProfile = { push(Route.UserProfile(it)) },
+            onOpenFeed = openFeed,
         )
         Route.NewMessage -> NewMessageScreen(
             onBack = onBack,

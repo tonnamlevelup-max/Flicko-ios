@@ -348,6 +348,7 @@ struct ChatView: View {
 
     @State private var draft: String = ""
     @State private var failed: Bool = false
+    @State private var sharedLaunch: FeedLaunch?
     @State private var showProfile: Bool = false
     @FocusState private var inputFocused: Bool
 
@@ -380,9 +381,16 @@ struct ChatView: View {
                             .padding(.top, 40)
                         }
                         ForEach(messages) { message in
-                            ChatBubble(message: message, isMine: message.senderID == store.myID) { reaction in
-                                Task { await inbox.react(to: message, otherID: otherID, reaction: reaction) }
-                            }
+                            ChatBubble(
+                                message: message,
+                                isMine: message.senderID == store.myID,
+                                onReact: { reaction in
+                                    Task { await inbox.react(to: message, otherID: otherID, reaction: reaction) }
+                                },
+                                onOpenVideo: { video in
+                                    sharedLaunch = FeedLaunch(videos: [video], startID: video.id)
+                                }
+                            )
                                 .id(message.id)
                         }
                     }
@@ -390,6 +398,10 @@ struct ChatView: View {
                     .padding(.vertical, 10)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .fullScreenCover(item: $sharedLaunch) { launch in
+                    FeedCover(launch: launch)
+                        .flickoEnvironment(store: store, localizer: loc)
+                }
                 .onChange(of: messages.count) { _, _ in
                     scrollToBottom(proxy)
                 }
@@ -498,12 +510,22 @@ struct ChatBubble: View {
     let isMine: Bool
     /// ผู้รับกดอีโมจิให้ข้อความ (nil = เอาออก)
     var onReact: ((String?) -> Void)? = nil
+    /// เปิดคลิปที่แชร์มา
+    var onOpenVideo: ((Video) -> Void)? = nil
 
     var body: some View {
         HStack {
             if isMine { Spacer(minLength: 48) }
             VStack(alignment: isMine ? .trailing : .leading, spacing: -6) {
-                bubble
+                if let videoID = message.videoID {
+                    SharedVideoCard(videoID: videoID) { video in
+                        onOpenVideo?(video)
+                    }
+                    .padding(.bottom, message.body == "🎬" ? 0 : 10)
+                }
+                if message.videoID == nil || message.body != "🎬" {
+                    bubble
+                }
                 if let reaction = message.reaction {
                     Text(reaction)
                         .font(.system(size: 14))

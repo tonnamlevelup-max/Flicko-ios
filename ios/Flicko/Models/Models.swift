@@ -379,9 +379,12 @@ struct ChatMessage: Identifiable, Codable, Equatable, Hashable {
     var isPending: Bool
     /// อีโมจิที่ผู้รับกดให้ข้อความนี้
     var reaction: String? = nil
+    /// คลิปที่แชร์มาในแชต
+    var videoID: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, body, reaction
+        case videoID = "video_id"
         case senderID = "sender_id"
         case recipientID = "recipient_id"
         case createdAt = "created_at"
@@ -407,6 +410,7 @@ struct ChatMessage: Identifiable, Codable, Equatable, Hashable {
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         readAt = try c.decodeIfPresent(Date.self, forKey: .readAt)
         reaction = try c.decodeIfPresent(String.self, forKey: .reaction)
+        videoID = try c.decodeIfPresent(String.self, forKey: .videoID)
         isPending = false
     }
 
@@ -419,6 +423,7 @@ struct ChatMessage: Identifiable, Codable, Equatable, Hashable {
         try c.encode(createdAt, forKey: .createdAt)
         try c.encodeIfPresent(readAt, forKey: .readAt)
         try c.encodeIfPresent(reaction, forKey: .reaction)
+        try c.encodeIfPresent(videoID, forKey: .videoID)
     }
 }
 

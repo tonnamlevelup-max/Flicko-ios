@@ -269,3 +269,14 @@
 "common.ok" = "OK";
 "likes.title" = "Total likes";
 "likes.body" = "%@ received a total of %@ likes across all videos";
+"share.title" = "Send to";
+"share.search" = "Search friends";
+"share.empty" = "Follow people or start a chat to share videos with friends.";
+"share.note" = "Add a message (optional)";
+"share.more" = "More";
+"share.send" = "Send";
+"share.sendCount" = "Send (%@)";
+"share.sent" = "Sent";
+"share.unavailable" = "This video isn't available";
+"follow.search" = "Search";
+"follow.noResults" = "No matches";

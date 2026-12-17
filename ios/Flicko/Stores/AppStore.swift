@@ -308,6 +308,40 @@ final class AppStore: ObservableObject {
         }
     }
 
+    // MARK: - Share to chat
+
+    /// คนที่เพิ่งคุยด้วย (ล่าสุดก่อน)
+    func recentChatPartners() async -> [UserProfile] {
+        guard let rows: [Conversation] = try? await api.select("conversations", [
+            Q.item("select", "*"), Q.item("order", "last_at.desc"), Q.item("limit", "30")
+        ]) else { return [] }
+        return rows.map { $0.otherStub }
+    }
+
+    /// ส่งคลิปเข้าแชตของเพื่อน (สูงสุด 20 คน) ยอดแชร์ +1
+    func shareVideo(_ videoID: String, to recipients: [String], note: String) async -> Bool {
+        guard !recipients.isEmpty else { return false }
+        do {
+            try await api.rpc("share_video", body: JSONBody.make([
+                "p_video": videoID,
+                "p_recipients": recipients,
+                "p_note": String(note.prefix(1000))
+            ]))
+            if var video = videosByID[videoID] {
+                video.shareCount += 1
+                videosByID[videoID] = video
+            }
+            toastKey = "share.sent"
+            return true
+        } catch let error as APIError {
+            toastKey = AuthService.errorKey(for: error)
+            return false
+        } catch {
+            toastKey = "error.generic"
+            return false
+        }
+    }
+
     // MARK: - Pins
 
     var pinnedCount: Int {

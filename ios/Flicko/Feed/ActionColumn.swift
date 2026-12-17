@@ -9,6 +9,7 @@ struct ActionColumn: View {
     let onOpenProfile: ((String) -> Void)?
 
     @Environment(\.openFeedRoute) private var openFeedRoute
+    @State private var showShare: Bool = false
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var loc: Localizer
 
@@ -123,16 +124,25 @@ struct ActionColumn: View {
     }
 
     private var shareButton: some View {
-        ShareLink(item: shareText) {
+        Button {
+            showShare = true
+        } label: {
             ActionLabel(
                 systemName: "arrowshape.turn.up.right",
-                text: CountFormatter.compact(video.shareCount),
+                text: CountFormatter.compact(store.video(video.id)?.shareCount ?? video.shareCount),
                 tint: Color.white,
                 bounceValue: false
             )
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(loc.t("action.share")))
+        .sheet(isPresented: $showShare) {
+            ShareToFriendsSheet(video: video, shareText: shareText)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Theme.surface)
+                .flickoEnvironment(store: store, localizer: loc)
+        }
     }
 }
 

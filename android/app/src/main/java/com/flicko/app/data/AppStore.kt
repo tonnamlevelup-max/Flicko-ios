@@ -329,6 +329,45 @@ class AppStore(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ---------- Share to chat ----------
+
+    /** คนที่จะแชร์ให้: คนที่เพิ่งคุยด้วยก่อน แล้วตามด้วยคนที่เราติดตาม */
+    suspend fun shareCandidates(): List<UserProfile> {
+        val client = api ?: return emptyList()
+        val recent = try {
+            val array = client.select("conversations", listOf("select" to "*", "order" to "last_at.desc", "limit" to "30"))
+            (0 until array.length()).mapNotNull { runCatching { Conversation.fromJson(array.getJSONObject(it)).otherStub }.getOrNull() }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            emptyList()
+        }
+        val following = (followList(myId, "following") as? FollowListState.Loaded)?.users.orEmpty()
+        return (recent + following.filter { person -> recent.none { it.id == person.id } })
+            .filter { it.id != myId && !isBlocked(it.id) }
+    }
+
+    /** ส่งคลิปเข้าแชตของเพื่อน (สูงสุด 20 คน) ยอดแชร์ +1 */
+    suspend fun shareVideo(videoId: String, recipients: List<String>, note: String): Boolean {
+        val client = api ?: return false
+        if (recipients.isEmpty()) return false
+        return try {
+            client.rpc(
+                "share_video",
+                JSONObject()
+                    .put("p_video", videoId)
+                    .put("p_recipients", org.json.JSONArray(recipients))
+                    .put("p_note", note.take(1000)),
+            )
+            videosById[videoId]?.let { videosById[videoId] = it.copy(shareCount = it.shareCount + 1) }
+            toastRes = R.string.share_sent
+            true
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            toastRes = AuthService.errorResFor(e)
+            false
+        }
+    }
+
     // ---------- Pins ----------
 
     /** ปักหมุด / เลิกปักหมุดคลิปของตัวเอง (สูงสุด 3) */

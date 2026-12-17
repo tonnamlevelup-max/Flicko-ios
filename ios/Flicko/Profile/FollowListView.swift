@@ -8,6 +8,7 @@ struct FollowListView: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var loc: Localizer
     @State private var state: FollowListState = .loading
+    @State private var query: String = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,6 +21,28 @@ struct FollowListView: View {
             .pickerStyle(.segmented)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
+
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(Theme.textTertiary)
+                TextField(loc.t("follow.search"), text: $query)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                if !query.isEmpty {
+                    Button {
+                        query = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Theme.textTertiary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 38)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.surfaceRaised))
+            .padding(.horizontal, 16)
+            .padding(.bottom, 6)
 
             content
         }
@@ -42,9 +65,12 @@ struct FollowListView: View {
             message(icon: "lock.fill", text: loc.t(kind == .followers ? "follow.hiddenFollowers" : "follow.hiddenFollowing"))
         case .failed:
             message(icon: "wifi.exclamationmark", text: loc.t("error.generic"))
-        case .loaded(let users):
-            if users.isEmpty {
+        case .loaded(let allUsers):
+            let users: [UserProfile] = filter(allUsers)
+            if allUsers.isEmpty {
                 message(icon: "person.2", text: loc.t(kind == .followers ? "follow.emptyFollowers" : "follow.emptyFollowing"))
+            } else if users.isEmpty {
+                message(icon: "magnifyingglass", text: loc.t("follow.noResults"))
             } else {
                 List(users) { user in
                     FollowRow(
@@ -60,6 +86,14 @@ struct FollowListView: View {
                 .scrollContentBackground(.hidden)
             }
         }
+    }
+
+    /// ค้นหาในรายชื่อจาก username หรือชื่อที่แสดง
+    private func filter(_ users: [UserProfile]) -> [UserProfile] {
+        let text: String = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            .replacingOccurrences(of: "@", with: "")
+        guard !text.isEmpty else { return users }
+        return users.filter { $0.username.lowercased().contains(text) || $0.displayName.lowercased().contains(text) }
     }
 
     /// เอาผู้ติดตามคนนี้ออก (เฉพาะรายชื่อผู้ติดตามของตัวเอง)

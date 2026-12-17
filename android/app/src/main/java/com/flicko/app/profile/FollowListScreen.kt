@@ -1,5 +1,10 @@
 package com.flicko.app.profile
 
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.DropdownMenuItem
@@ -67,6 +72,7 @@ fun FollowListScreen(userId: String, initialKind: String, onBack: () -> Unit, on
     var kind by rememberSaveable { mutableStateOf(initialKind) }
     var state by remember { mutableStateOf<FollowListState>(FollowListState.Loading) }
     val scope = rememberCoroutineScope()
+    var query by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(kind) {
         state = FollowListState.Loading
         state = store.followList(userId, kind)
@@ -103,6 +109,41 @@ fun FollowListScreen(userId: String, initialKind: String, onBack: () -> Unit, on
             }
         }
 
+        // ค้นหาในรายชื่อจาก username หรือชื่อที่แสดง
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 6.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(FlickoColors.SurfaceRaised)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Icon(Icons.Filled.Search, contentDescription = null, tint = FlickoColors.TextTertiary, modifier = Modifier.padding(end = 8.dp))
+            Box(modifier = Modifier.weight(1f)) {
+                if (query.isEmpty()) Text(stringResource(R.string.follow_search), color = FlickoColors.TextTertiary, fontSize = 15.sp)
+                BasicTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
+                    cursorBrush = SolidColor(FlickoColors.Brand),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (query.isNotEmpty()) {
+                Icon(
+                    Icons.Filled.Close,
+                    contentDescription = null,
+                    tint = FlickoColors.TextTertiary,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clickable { query = "" },
+                )
+            }
+        }
+
         when (val current = state) {
             FollowListState.Loading -> Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 CircularProgressIndicator(color = FlickoColors.Brand)
@@ -117,10 +158,12 @@ fun FollowListScreen(userId: String, initialKind: String, onBack: () -> Unit, on
                     Icons.Filled.People,
                     stringResource(if (kind == "followers") R.string.follow_emptyFollowers else R.string.follow_emptyFollowing),
                 )
+            } else if (filterUsers(current.users, query).isEmpty()) {
+                Message(Icons.Filled.Search, stringResource(R.string.follow_noResults))
             } else {
                 val canRemove = kind == "followers" && userId == store.myId
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(current.users, key = { it.id }) { user ->
+                    items(filterUsers(current.users, query), key = { it.id }) { user ->
                         FollowRow(
                             user = user,
                             isFollowersTab = kind == "followers",
@@ -262,4 +305,10 @@ private fun FollowRow(
             }
         }
     }
+}
+
+private fun filterUsers(users: List<UserProfile>, query: String): List<UserProfile> {
+    val text = query.trim().lowercase().removePrefix("@")
+    if (text.isEmpty()) return users
+    return users.filter { it.username.lowercase().contains(text) || it.displayName.lowercase().contains(text) }
 }

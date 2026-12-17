@@ -270,4 +270,15 @@
     <string name="common_ok">ตกลง</string>
     <string name="likes_title">ยอดถูกใจทั้งหมด</string>
     <string name="likes_body" formatted="true">%1$s ได้รับยอดถูกใจรวม %2$s ครั้งจากทุกคลิป</string>
+    <string name="share_title">ส่งให้</string>
+    <string name="share_search">ค้นหาเพื่อน</string>
+    <string name="share_empty">ติดตามคนอื่นหรือเริ่มแชตก่อน แล้วจะแชร์คลิปให้เพื่อนได้</string>
+    <string name="share_note">พิมพ์ข้อความ (ไม่บังคับ)</string>
+    <string name="share_more">อื่น ๆ</string>
+    <string name="share_send">ส่ง</string>
+    <string name="share_sendCount" formatted="true">ส่ง (%1$s)</string>
+    <string name="share_sent">ส่งแล้ว</string>
+    <string name="share_unavailable">คลิปนี้ดูไม่ได้แล้ว</string>
+    <string name="follow_search">ค้นหา</string>
+    <string name="follow_noResults">ไม่พบรายชื่อที่ค้นหา</string>
 </resources>
