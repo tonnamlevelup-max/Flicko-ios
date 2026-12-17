@@ -25,6 +25,12 @@ jobs:
       - name: Check localization keys (no duplicates, en/th match)
         run: python3 scripts/check_strings.py ios
 
+      - name: Write Supabase config (from GitHub Secrets)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: python3 scripts/write_supabase_config.py
+
       - name: Install XcodeGen
         run: brew install xcodegen
 

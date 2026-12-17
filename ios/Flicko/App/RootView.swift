@@ -32,7 +32,7 @@ struct RootView: View {
                 }
                 if tab == .profile {
                     NavigationStack {
-                        ProfileView(userID: AppStore.meID)
+                        ProfileView(userID: store.myID)
                             .navigationDestination(for: ProfileRoute.self) { route in
                                 ProfileView(userID: route.userID)
                             }

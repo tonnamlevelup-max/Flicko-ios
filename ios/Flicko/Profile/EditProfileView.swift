@@ -10,6 +10,8 @@ struct EditProfileView: View {
     @State private var bio: String = ""
     @State private var avatarHue: Double = 0.08
     @State private var loaded: Bool = false
+    @State private var isSaving: Bool = false
+    @State private var errorKey: String? = nil
 
     private static let bioLimit: Int = 80
     private static let allowedUsernameCharacters: Set<Character> = Set("abcdefghijklmnopqrstuvwxyz0123456789._")
@@ -17,6 +19,12 @@ struct EditProfileView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let errorKey = errorKey {
+                    Section {
+                        Text(loc.t(errorKey))
+                            .foregroundStyle(Theme.brand)
+                    }
+                }
                 Section {
                     avatarPicker
                         .frame(maxWidth: .infinity)
@@ -106,7 +114,7 @@ struct EditProfileView: View {
     }
 
     private var canSave: Bool {
-        isUsernameValid && !displayName.trimmingCharacters(in: .whitespaces).isEmpty
+        !isSaving && isUsernameValid && !displayName.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     private func loadIfNeeded() {
@@ -119,12 +127,21 @@ struct EditProfileView: View {
     }
 
     private func save() {
-        store.updateProfile(
-            displayName: displayName.trimmingCharacters(in: .whitespaces),
-            username: username,
-            bio: bio.trimmingCharacters(in: .whitespacesAndNewlines),
-            avatarHue: avatarHue
-        )
-        dismiss()
+        isSaving = true
+        errorKey = nil
+        Task {
+            let failure: String? = await store.updateProfile(
+                displayName: displayName.trimmingCharacters(in: .whitespaces),
+                username: username,
+                bio: bio.trimmingCharacters(in: .whitespacesAndNewlines),
+                avatarHue: avatarHue
+            )
+            isSaving = false
+            if let failure = failure {
+                errorKey = failure
+            } else {
+                dismiss()
+            }
+        }
     }
 }

@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// ค้นหา: ผู้ใช้ แฮชแท็ก คลิปยอดนิยม (เฟส 1 ค้นในข้อมูลตัวอย่าง)
+/// ค้นหา: ผู้ใช้ แฮชแท็ก คลิปยอดนิยม (ค้นจาก Supabase)
 struct DiscoverView: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var loc: Localizer
 
     @State private var query: String = ""
     @State private var feedLaunch: FeedLaunch? = nil
+    @State private var results = AppStore.SearchResults()
+    @State private var isSearching: Bool = false
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -21,6 +23,12 @@ struct DiscoverView: View {
                     }
                 }
                 .scrollDismissesKeyboard(.immediately)
+                .refreshable {
+                    await store.refreshAll()
+                }
+            }
+            .task(id: trimmedQuery) {
+                await runSearch()
             }
             .background(Color.black)
             .toolbar(.hidden, for: .navigationBar)
@@ -32,6 +40,23 @@ struct DiscoverView: View {
                     .flickoEnvironment(store: store, localizer: loc)
             }
         }
+    }
+
+    /// รอให้พิมพ์หยุด 0.35 วิ แล้วค่อยค้น (task เดิมถูกยกเลิกเมื่อพิมพ์ต่อ)
+    private func runSearch() async {
+        let current: String = trimmedQuery
+        guard !current.isEmpty else {
+            results = AppStore.SearchResults()
+            isSearching = false
+            return
+        }
+        isSearching = true
+        try? await Task.sleep(nanoseconds: 350_000_000)
+        if Task.isCancelled { return }
+        let found: AppStore.SearchResults = await store.search(current)
+        if Task.isCancelled { return }
+        results = found
+        isSearching = false
     }
 
     private var trimmedQuery: String {
@@ -87,7 +112,7 @@ struct DiscoverView: View {
 
             sectionTitle(loc.t("discover.creators"))
             VStack(spacing: 0) {
-                ForEach(store.allCreators) { user in
+                ForEach(store.suggestedCreators) { user in
                     UserResultRow(user: user)
                 }
             }
@@ -136,11 +161,15 @@ struct DiscoverView: View {
 
     @ViewBuilder
     private var resultsContent: some View {
-        let users: [UserProfile] = store.searchUsers(trimmedQuery)
-        let tags: [HashtagStat] = store.searchHashtags(trimmedQuery)
-        let videos: [Video] = store.searchVideos(trimmedQuery)
+        let users: [UserProfile] = results.users
+        let tags: [HashtagStat] = results.hashtags
+        let videos: [Video] = results.videos
 
-        if users.isEmpty && tags.isEmpty && videos.isEmpty {
+        if isSearching && results.isEmpty {
+            ProgressView()
+                .padding(.top, 60)
+                .frame(maxWidth: .infinity)
+        } else if users.isEmpty && tags.isEmpty && videos.isEmpty {
             Text(loc.format("discover.noResults", trimmedQuery))
                 .font(.system(size: 15))
                 .foregroundStyle(Theme.textSecondary)

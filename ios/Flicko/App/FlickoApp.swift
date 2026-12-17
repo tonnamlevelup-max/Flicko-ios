@@ -5,6 +5,7 @@ import AVFoundation
 struct FlickoApp: App {
     @StateObject private var store = AppStore()
     @StateObject private var localizer = Localizer()
+    @StateObject private var auth = AuthService()
 
     init() {
         AudioSessionConfigurator.configure()
@@ -12,7 +13,8 @@ struct FlickoApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            AuthGateView()
+                .environmentObject(auth)
                 .environmentObject(store)
                 .environmentObject(localizer)
                 .environment(\.locale, localizer.locale)

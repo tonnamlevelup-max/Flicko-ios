@@ -1,126 +1,279 @@
 import Foundation
 import SwiftUI
 
-/// แหล่งข้อมูลกลางของแอป เฟส 1 ใช้ MockData + เก็บสถานะใน UserDefaults
-/// เฟส 2 จะเปลี่ยนให้โหลด/บันทึกผ่าน Supabase โดยหน้าจอไม่ต้องแก้มาก
+/// แหล่งข้อมูลกลางของแอป (เฟส 2: ดึง/บันทึกผ่าน Supabase)
+/// ปุ่มต่างๆ อัปเดตหน้าจอทันที (optimistic) แล้วค่อยส่งไปเซิร์ฟเวอร์ ถ้าพังจะย้อนกลับ
 @MainActor
 final class AppStore: ObservableObject {
-    static let meID: String = MockData.meID
-    private static let stateKey: String = "flicko.localState.v1"
+    @Published private(set) var myID: String = ""
+    @Published private(set) var users: [String: UserProfile] = [:]
+    @Published private(set) var videosByID: [String: Video] = [:]
+    @Published private(set) var forYouIDs: [String] = []
+    @Published private(set) var followingFeedIDs: [String] = []
+    @Published private(set) var popularIDs: [String] = []
+    @Published private(set) var suggestedIDs: [String] = []
+    @Published private(set) var profileVideoIDs: [String: [String]] = [:]
+    @Published private(set) var likedIDs: [String] = []
+    @Published private(set) var savedIDs: [String] = []
+    @Published private(set) var commentsByVideo: [String: [Comment]] = [:]
+    @Published private(set) var isLoadingFeed: Bool = false
+    @Published private(set) var feedErrorKey: String?
+    @Published var toastKey: String?
 
-    @Published private(set) var videos: [Video]
-    @Published private(set) var state: LocalState
+    private var likeOverride: [String: Bool] = [:]
+    private var saveOverride: [String: Bool] = [:]
+    private var followOverride: [String: Bool] = [:]
+    private var commentLikeOverride: [String: Bool] = [:]
+    private var commentCountDelta: [String: Int] = [:]
 
-    private let seedUsers: [String: UserProfile]
-    private let soundsByID: [String: Sound]
-    private let seedComments: [Comment]
+    private let api: SupabaseAPI = SupabaseAPI.shared
 
-    init() {
-        var usersByID: [String: UserProfile] = [:]
-        for user in MockData.users {
-            usersByID[user.id] = user
+    // MARK: - Session
+
+    func start(me: UserProfile) {
+        guard myID != me.id else {
+            users[me.id] = me
+            return
         }
-        seedUsers = usersByID
+        reset()
+        myID = me.id
+        users[me.id] = me
+        Task { await refreshAll() }
+    }
 
-        var sounds: [String: Sound] = [:]
-        for sound in MockData.sounds {
-            sounds[sound.id] = sound
+    func reset() {
+        myID = ""
+        users = [:]
+        videosByID = [:]
+        forYouIDs = []
+        followingFeedIDs = []
+        popularIDs = []
+        suggestedIDs = []
+        profileVideoIDs = [:]
+        likedIDs = []
+        savedIDs = []
+        commentsByVideo = [:]
+        likeOverride = [:]
+        saveOverride = [:]
+        followOverride = [:]
+        commentLikeOverride = [:]
+        commentCountDelta = [:]
+    }
+
+    var me: UserProfile {
+        users[myID] ?? UserProfile(id: myID, username: "", displayName: "")
+    }
+
+    func refreshAll() async {
+        await refreshFeeds()
+        await loadSuggested()
+    }
+
+    // MARK: - Loading
+
+    private static let feedSelect: URLQueryItem = Q.item("select", "*")
+
+    func refreshFeeds() async {
+        isLoadingFeed = true
+        feedErrorKey = nil
+        defer { isLoadingFeed = false }
+        do {
+            let latest: [Video] = try await api.select("video_feed", [
+                AppStore.feedSelect, Q.item("order", "created_at.desc"), Q.item("limit", "50")
+            ])
+            let following: [Video] = try await api.select("video_feed", [
+                AppStore.feedSelect, Q.item("following_author", "is.true"),
+                Q.item("order", "created_at.desc"), Q.item("limit", "50")
+            ])
+            let popular: [Video] = try await api.select("video_feed", [
+                AppStore.feedSelect, Q.item("order", "view_count.desc"), Q.item("limit", "9")
+            ])
+            ingest(latest + following + popular)
+            forYouIDs = latest.map { $0.id }
+            followingFeedIDs = following.map { $0.id }
+            popularIDs = popular.map { $0.id }
+            likeOverride = [:]
+            saveOverride = [:]
+        } catch let error as APIError {
+            feedErrorKey = AuthService.errorKey(for: error)
+        } catch {
+            feedErrorKey = "error.generic"
         }
-        soundsByID = sounds
+    }
 
-        videos = MockData.videos
-        seedComments = MockData.comments
-        state = AppStore.loadState() ?? MockData.initialState
+    func loadSuggested() async {
+        do {
+            let rows: [UserProfile] = try await api.select("profile_stats", [
+                Q.item("select", "*"), Q.item("id", "neq." + myID),
+                Q.item("onboarded", "is.true"),
+                Q.item("order", "follower_count.desc"), Q.item("limit", "20")
+            ])
+            for row in rows {
+                users[row.id] = row
+            }
+            suggestedIDs = rows.map { $0.id }
+        } catch {
+            // ไม่สำคัญ หน้าค้นหาจะว่างไปก่อน
+        }
+    }
+
+    func loadProfile(_ userID: String) async {
+        do {
+            let rows: [UserProfile] = try await api.select("profile_stats", [Q.item("select", "*"), Q.eq("id", userID)])
+            if let profile = rows.first {
+                users[userID] = profile
+                followOverride[userID] = nil
+            }
+            let videos: [Video] = try await api.select("video_feed", [
+                AppStore.feedSelect, Q.eq("author_id", userID), Q.item("order", "created_at.desc")
+            ])
+            ingest(videos)
+            profileVideoIDs[userID] = videos.map { $0.id }
+        } catch let error as APIError {
+            toastKey = AuthService.errorKey(for: error)
+        } catch {
+            toastKey = "error.generic"
+        }
+    }
+
+    func loadLikedAndSaved() async {
+        do {
+            let liked: [Video] = try await api.select("video_feed", [
+                AppStore.feedSelect, Q.item("liked_by_me", "is.true"), Q.item("order", "created_at.desc")
+            ])
+            let saved: [Video] = try await api.select("video_feed", [
+                AppStore.feedSelect, Q.item("saved_by_me", "is.true"), Q.item("order", "created_at.desc")
+            ])
+            ingest(liked + saved)
+            likedIDs = liked.map { $0.id }
+            savedIDs = saved.map { $0.id }
+        } catch {
+            // แสดงเท่าที่มี
+        }
+    }
+
+    private func ingest(_ videos: [Video]) {
+        for video in videos {
+            videosByID[video.id] = video
+            if users[video.authorID] == nil {
+                users[video.authorID] = video.authorStub
+            }
+        }
     }
 
     // MARK: - Users
 
-    var me: UserProfile { state.me }
-
     func user(_ id: String) -> UserProfile? {
-        if id == AppStore.meID { return state.me }
-        return seedUsers[id]
+        users[id]
     }
 
-    var allCreators: [UserProfile] {
-        MockData.users
+    var suggestedCreators: [UserProfile] {
+        suggestedIDs.compactMap { users[$0] }
     }
 
     func isFollowing(_ userID: String) -> Bool {
-        state.followingIDs.contains(userID)
-    }
-
-    func toggleFollow(_ userID: String) {
-        guard userID != AppStore.meID else { return }
-        if state.followingIDs.contains(userID) {
-            state.followingIDs.remove(userID)
-        } else {
-            state.followingIDs.insert(userID)
-        }
-        save()
+        if let override = followOverride[userID] { return override }
+        if let profile = users[userID] { return profile.followedByMe }
+        return false
     }
 
     func followerCount(_ userID: String) -> Int {
-        guard let profile = user(userID) else { return 0 }
-        let bonus: Int = isFollowing(userID) ? 1 : 0
-        return profile.followerCount + bonus
+        guard let profile = users[userID] else { return 0 }
+        let server: Int = profile.followedByMe ? 1 : 0
+        let local: Int = isFollowing(userID) ? 1 : 0
+        return max(0, profile.followerCount - server + local)
     }
 
     func followingCount(_ userID: String) -> Int {
-        if userID == AppStore.meID { return state.followingIDs.count }
-        return user(userID)?.followingCount ?? 0
+        guard let profile = users[userID] else { return 0 }
+        guard userID == myID else { return profile.followingCount }
+        var delta: Int = 0
+        for (id, value) in followOverride {
+            let server: Bool = users[id]?.followedByMe ?? false
+            if value != server {
+                delta += value ? 1 : -1
+            }
+        }
+        return max(0, profile.followingCount + delta)
     }
 
     func totalLikes(_ userID: String) -> Int {
-        if userID == AppStore.meID {
-            return videosOf(userID).reduce(0) { partial, video in partial + likeCount(video) }
-        }
-        return user(userID)?.likeCount ?? 0
+        users[userID]?.likeCount ?? 0
     }
 
-    func updateProfile(displayName: String, username: String, bio: String, avatarHue: Double) {
-        state.me.displayName = displayName
-        state.me.username = username
-        state.me.bio = bio
-        state.me.avatarHue = avatarHue
-        save()
+    func toggleFollow(_ userID: String) {
+        guard userID != myID, !userID.isEmpty else { return }
+        let newValue: Bool = !isFollowing(userID)
+        followOverride[userID] = newValue
+        objectWillChange.send()
+        Task {
+            do {
+                if newValue {
+                    try await api.insert("follows", body: JSONBody.make(["followee_id": userID]))
+                } else {
+                    try await api.delete("follows", [Q.eq("follower_id", myID), Q.eq("followee_id", userID)])
+                }
+            } catch {
+                followOverride[userID] = !newValue
+                toastKey = "error.actionFailed"
+            }
+        }
+    }
+
+    func updateProfile(displayName: String, username: String, bio: String, avatarHue: Double) async -> String? {
+        let body: Data = JSONBody.make([
+            "display_name": displayName,
+            "username": username.lowercased(),
+            "bio": bio,
+            "avatar_hue": avatarHue
+        ])
+        do {
+            try await api.update("profiles", [Q.eq("id", myID)], body: body)
+            var profile: UserProfile = me
+            profile.displayName = displayName
+            profile.username = username.lowercased()
+            profile.bio = bio
+            profile.avatarHue = avatarHue
+            users[myID] = profile
+            return nil
+        } catch let error as APIError {
+            return AuthService.errorKey(for: error)
+        } catch {
+            return "error.generic"
+        }
     }
 
     // MARK: - Videos
 
-    var forYouVideos: [Video] { videos }
+    var forYouVideos: [Video] { forYouIDs.compactMap { videosByID[$0] } }
 
     var followingVideos: [Video] {
-        videos.filter { state.followingIDs.contains($0.authorID) }
+        followingFeedIDs.compactMap { videosByID[$0] }.filter { isFollowing($0.authorID) }
     }
+
+    var popularVideos: [Video] { popularIDs.compactMap { videosByID[$0] } }
+
+    var likedVideos: [Video] { likedIDs.compactMap { videosByID[$0] } }
+
+    var savedVideos: [Video] { savedIDs.compactMap { videosByID[$0] } }
 
     func videosOf(_ userID: String) -> [Video] {
-        videos.filter { $0.authorID == userID }
+        (profileVideoIDs[userID] ?? []).compactMap { videosByID[$0] }
     }
 
-    var likedVideos: [Video] {
-        videos.filter { state.likedVideoIDs.contains($0.id) }
-    }
-
-    var savedVideos: [Video] {
-        videos.filter { state.savedVideoIDs.contains($0.id) }
-    }
-
-    var popularVideos: [Video] {
-        let sorted: [Video] = videos.sorted { $0.viewCount > $1.viewCount }
-        return Array(sorted.prefix(9))
-    }
-
-    func sound(_ id: String) -> Sound? {
-        soundsByID[id]
+    func video(_ id: String) -> Video? {
+        videosByID[id]
     }
 
     func isLiked(_ videoID: String) -> Bool {
-        state.likedVideoIDs.contains(videoID)
+        if let override = likeOverride[videoID] { return override }
+        return videosByID[videoID]?.likedByMe ?? false
     }
 
     func likeCount(_ video: Video) -> Int {
-        video.likeCount + (isLiked(video.id) ? 1 : 0)
+        let server: Int = video.likedByMe ? 1 : 0
+        let local: Int = isLiked(video.id) ? 1 : 0
+        return max(0, video.likeCount - server + local)
     }
 
     func toggleLike(_ videoID: String) {
@@ -128,95 +281,140 @@ final class AppStore: ObservableObject {
     }
 
     func setLiked(_ videoID: String, _ liked: Bool) {
-        if liked {
-            state.likedVideoIDs.insert(videoID)
-        } else {
-            state.likedVideoIDs.remove(videoID)
+        guard isLiked(videoID) != liked else { return }
+        likeOverride[videoID] = liked
+        objectWillChange.send()
+        Task {
+            do {
+                if liked {
+                    try await api.insert("likes", body: JSONBody.make(["video_id": videoID]))
+                } else {
+                    try await api.delete("likes", [Q.eq("user_id", myID), Q.eq("video_id", videoID)])
+                }
+            } catch {
+                likeOverride[videoID] = !liked
+                toastKey = "error.actionFailed"
+            }
         }
-        save()
     }
 
     func isSaved(_ videoID: String) -> Bool {
-        state.savedVideoIDs.contains(videoID)
+        if let override = saveOverride[videoID] { return override }
+        return videosByID[videoID]?.savedByMe ?? false
     }
 
     func saveCount(_ video: Video) -> Int {
-        video.saveCount + (isSaved(video.id) ? 1 : 0)
+        let server: Int = video.savedByMe ? 1 : 0
+        let local: Int = isSaved(video.id) ? 1 : 0
+        return max(0, video.saveCount - server + local)
     }
 
     func toggleSave(_ videoID: String) {
-        if state.savedVideoIDs.contains(videoID) {
-            state.savedVideoIDs.remove(videoID)
-        } else {
-            state.savedVideoIDs.insert(videoID)
+        let saved: Bool = !isSaved(videoID)
+        saveOverride[videoID] = saved
+        objectWillChange.send()
+        Task {
+            do {
+                if saved {
+                    try await api.insert("saves", body: JSONBody.make(["video_id": videoID]))
+                } else {
+                    try await api.delete("saves", [Q.eq("user_id", myID), Q.eq("video_id", videoID)])
+                }
+            } catch {
+                saveOverride[videoID] = !saved
+                toastKey = "error.actionFailed"
+            }
         }
-        save()
     }
 
     // MARK: - Comments
 
-    private func allComments(for videoID: String) -> [Comment] {
-        let seeded: [Comment] = seedComments.filter { $0.videoID == videoID }
-        let mine: [Comment] = state.myComments.filter { $0.videoID == videoID }
-        return seeded + mine
+    func loadComments(_ videoID: String) async {
+        do {
+            let rows: [Comment] = try await api.select("comment_feed", [
+                Q.item("select", "*"), Q.eq("video_id", videoID), Q.item("order", "created_at.asc")
+            ])
+            for row in rows where users[row.authorID] == nil {
+                users[row.authorID] = row.authorStub
+            }
+            commentsByVideo[videoID] = rows
+            commentCountDelta[videoID] = nil
+            for row in rows {
+                commentLikeOverride[row.id] = nil
+            }
+            if var video = videosByID[videoID] {
+                video.commentCount = rows.count
+                videosByID[videoID] = video
+            }
+        } catch let error as APIError {
+            toastKey = AuthService.errorKey(for: error)
+        } catch {
+            toastKey = "error.generic"
+        }
     }
 
     func commentCount(_ video: Video) -> Int {
-        allComments(for: video.id).count
+        video.commentCount + (commentCountDelta[video.id] ?? 0)
     }
 
-    /// คอมเมนต์หลัก เรียงใหม่สุดของฉันก่อน แล้วตามด้วยยอดไลก์
+    /// คอมเมนต์หลัก: ของฉันใหม่สุดก่อน แล้วเรียงตามยอดไลก์
     func topLevelComments(for videoID: String) -> [Comment] {
-        let top: [Comment] = allComments(for: videoID).filter { $0.parentID == nil }
-        return top.sorted { lhs, rhs in
-            let lhsMine: Bool = lhs.authorID == AppStore.meID
-            let rhsMine: Bool = rhs.authorID == AppStore.meID
-            if lhsMine != rhsMine { return lhsMine }
-            if lhsMine && rhsMine { return lhs.createdAt > rhs.createdAt }
-            return commentLikeCount(lhs) > commentLikeCount(rhs)
-        }
+        let top: [Comment] = (commentsByVideo[videoID] ?? []).filter { $0.parentID == nil }
+        let mine: [Comment] = top.filter { $0.authorID == myID }.sorted { $0.createdAt > $1.createdAt }
+        let others: [Comment] = top.filter { $0.authorID != myID }.sorted { commentLikeCount($0) > commentLikeCount($1) }
+        return mine + others
     }
 
     func replies(to commentID: String, videoID: String) -> [Comment] {
-        let replies: [Comment] = allComments(for: videoID).filter { $0.parentID == commentID }
-        return replies.sorted { $0.createdAt < $1.createdAt }
+        let all: [Comment] = commentsByVideo[videoID] ?? []
+        return all.filter { $0.parentID == commentID }.sorted { $0.createdAt < $1.createdAt }
     }
 
-    func comment(_ id: String, videoID: String) -> Comment? {
-        allComments(for: videoID).first { $0.id == id }
-    }
-
-    func addComment(videoID: String, text: String, parentID: String?) {
+    func addComment(videoID: String, text: String, parentID: String?) async -> Bool {
         let trimmed: String = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        let comment = Comment(
-            id: "my_" + UUID().uuidString,
-            videoID: videoID,
-            authorID: AppStore.meID,
-            text: trimmed,
-            likeCount: 0,
-            createdAt: Date(),
-            parentID: parentID
-        )
-        state.myComments.append(comment)
-        save()
+        guard !trimmed.isEmpty else { return false }
+        var payload: [String: Any] = ["video_id": videoID, "text": String(trimmed.prefix(500))]
+        if let parentID = parentID {
+            payload["parent_id"] = parentID
+        }
+        do {
+            try await api.insert("comments", body: JSONBody.make(payload))
+            commentCountDelta[videoID] = (commentCountDelta[videoID] ?? 0) + 1
+            await loadComments(videoID)
+            return true
+        } catch {
+            toastKey = "error.actionFailed"
+            return false
+        }
     }
 
-    func isCommentLiked(_ commentID: String) -> Bool {
-        state.likedCommentIDs.contains(commentID)
+    func isCommentLiked(_ comment: Comment) -> Bool {
+        commentLikeOverride[comment.id] ?? comment.likedByMe
     }
 
     func commentLikeCount(_ comment: Comment) -> Int {
-        comment.likeCount + (isCommentLiked(comment.id) ? 1 : 0)
+        let server: Int = comment.likedByMe ? 1 : 0
+        let local: Int = isCommentLiked(comment) ? 1 : 0
+        return max(0, comment.likeCount - server + local)
     }
 
-    func toggleCommentLike(_ commentID: String) {
-        if state.likedCommentIDs.contains(commentID) {
-            state.likedCommentIDs.remove(commentID)
-        } else {
-            state.likedCommentIDs.insert(commentID)
+    func toggleCommentLike(_ comment: Comment) {
+        let liked: Bool = !isCommentLiked(comment)
+        commentLikeOverride[comment.id] = liked
+        objectWillChange.send()
+        let commentID: String = comment.id
+        Task {
+            do {
+                if liked {
+                    try await api.insert("comment_likes", body: JSONBody.make(["comment_id": commentID]))
+                } else {
+                    try await api.delete("comment_likes", [Q.eq("user_id", myID), Q.eq("comment_id", commentID)])
+                }
+            } catch {
+                commentLikeOverride[commentID] = !liked
+                toastKey = "error.actionFailed"
+            }
         }
-        save()
     }
 
     // MARK: - Discover
@@ -224,7 +422,7 @@ final class AppStore: ObservableObject {
     func hashtagStats() -> [HashtagStat] {
         var counts: [String: Int] = [:]
         var views: [String: Int] = [:]
-        for video in videos {
+        for video in videosByID.values {
             for tag in AppStore.hashtags(in: video.caption) {
                 counts[tag, default: 0] += 1
                 views[tag, default: 0] += video.viewCount
@@ -252,43 +450,43 @@ final class AppStore: ObservableObject {
         return tags
     }
 
-    func searchUsers(_ query: String) -> [UserProfile] {
-        let q: String = AppStore.normalized(query)
-        guard !q.isEmpty else { return [] }
-        return allCreators.filter { user in
-            user.username.lowercased().contains(q) || user.displayName.lowercased().contains(q)
+    struct SearchResults {
+        var users: [UserProfile] = []
+        var hashtags: [HashtagStat] = []
+        var videos: [Video] = []
+
+        var isEmpty: Bool { users.isEmpty && hashtags.isEmpty && videos.isEmpty }
+    }
+
+    func search(_ query: String) async -> SearchResults {
+        var text: String = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        while text.hasPrefix("#") || text.hasPrefix("@") {
+            text.removeFirst()
         }
-    }
-
-    func searchHashtags(_ query: String) -> [HashtagStat] {
-        let q: String = AppStore.normalized(query)
-        guard !q.isEmpty else { return [] }
-        return hashtagStats().filter { $0.tag.contains(q) }
-    }
-
-    func searchVideos(_ query: String) -> [Video] {
-        let q: String = AppStore.normalized(query)
-        guard !q.isEmpty else { return [] }
-        return videos.filter { $0.caption.lowercased().contains(q) }
-    }
-
-    private static func normalized(_ query: String) -> String {
-        var q: String = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        while q.hasPrefix("#") || q.hasPrefix("@") {
-            q.removeFirst()
+        let safe: String = Q.sanitize(text)
+        guard !safe.isEmpty else { return SearchResults() }
+        var results = SearchResults()
+        do {
+            let foundUsers: [UserProfile] = try await api.select("profile_stats", [
+                Q.item("select", "*"),
+                Q.item("or", "(username.ilike.*\(safe)*,display_name.ilike.*\(safe)*)"),
+                Q.item("onboarded", "is.true"),
+                Q.item("limit", "20")
+            ])
+            for profile in foundUsers {
+                users[profile.id] = profile
+            }
+            results.users = foundUsers
+            let foundVideos: [Video] = try await api.select("video_feed", [
+                AppStore.feedSelect, Q.item("caption", "ilike.*\(safe)*"),
+                Q.item("order", "view_count.desc"), Q.item("limit", "30")
+            ])
+            ingest(foundVideos)
+            results.videos = foundVideos
+        } catch {
+            toastKey = "error.network"
         }
-        return q
-    }
-
-    // MARK: - Persistence
-
-    private func save() {
-        guard let data = try? JSONEncoder().encode(state) else { return }
-        UserDefaults.standard.set(data, forKey: AppStore.stateKey)
-    }
-
-    private static func loadState() -> LocalState? {
-        guard let data = UserDefaults.standard.data(forKey: stateKey) else { return nil }
-        return try? JSONDecoder().decode(LocalState.self, from: data)
+        results.hashtags = hashtagStats().filter { $0.tag.contains(safe) }
+        return results
     }
 }

@@ -66,4 +66,44 @@ settings.language	Language	ภาษา
 settings.about	About	เกี่ยวกับ
 settings.version	Version	เวอร์ชัน
 settings.phase	Build	รุ่นทดสอบ
-settings.phaseValue	Phase 1 · demo data	เฟส 1 · ข้อมูลตัวอย่าง
+settings.phaseValue	Phase 2 · Supabase	เฟส 2 · Supabase
+auth.signIn	Sign in	เข้าสู่ระบบ
+auth.signUp	Sign up	สมัครสมาชิก
+auth.signInTitle	Welcome back! Sign in to keep watching.	ยินดีต้อนรับกลับ! เข้าสู่ระบบเพื่อดูต่อ
+auth.signUpTitle	Create an account to like, follow and comment.	สร้างบัญชีเพื่อกดถูกใจ ติดตาม และแสดงความคิดเห็น
+auth.email	Email	อีเมล
+auth.password	Password (6+ characters)	รหัสผ่าน (6 ตัวขึ้นไป)
+auth.createAccount	Create account	สร้างบัญชี
+auth.or	or	หรือ
+auth.google	Continue with Google	ดำเนินการต่อด้วย Google
+auth.terms	By continuing you confirm you are at least 13 years old.	การดำเนินการต่อถือว่าคุณยืนยันว่ามีอายุอย่างน้อย 13 ปี
+auth.birthDate	Date of birth	วันเกิด
+auth.birthDateHint	You must be 13 or older. Your birthday is never shown on your profile.	ต้องมีอายุ 13 ปีขึ้นไป วันเกิดจะไม่แสดงบนโปรไฟล์
+auth.checkEmailTitle	Check your email	ตรวจสอบอีเมลของคุณ
+auth.checkEmailBody	We sent a confirmation link to %@. Open it on this phone to finish signing up.	เราส่งลิงก์ยืนยันไปที่ %@ แล้ว เปิดลิงก์บนมือถือเครื่องนี้เพื่อสมัครให้เสร็จ
+auth.backToSignIn	Back to sign in	กลับไปหน้าเข้าสู่ระบบ
+auth.error.under13	Sorry, you must be at least 13 years old to use Flicko.	ขออภัย ต้องมีอายุอย่างน้อย 13 ปีจึงจะใช้ Flicko ได้
+auth.error.usernameTaken	That username is already taken.	ชื่อผู้ใช้นี้มีคนใช้แล้ว
+auth.error.usernameInvalid	Username can use 2–24 characters: a–z, 0–9, dot and underscore.	ชื่อผู้ใช้ใช้ได้ 2–24 ตัว: a–z, 0–9, จุด และขีดล่าง
+auth.error.invalidCredentials	Wrong email or password.	อีเมลหรือรหัสผ่านไม่ถูกต้อง
+auth.error.emailNotConfirmed	Please confirm your email first.	กรุณายืนยันอีเมลก่อน
+auth.error.emailTaken	This email already has an account. Try signing in.	อีเมลนี้มีบัญชีแล้ว ลองเข้าสู่ระบบแทน
+auth.error.weakPassword	Password is too weak. Use at least 6 characters.	รหัสผ่านง่ายเกินไป ใช้อย่างน้อย 6 ตัว
+auth.error.googleDisabled	Google sign-in isn't set up on the server yet.	เซิร์ฟเวอร์ยังไม่ได้เปิดการเข้าสู่ระบบด้วย Google
+auth.error.rateLimit	Too many attempts. Please wait a moment and try again.	ลองบ่อยเกินไป รอสักครู่แล้วลองใหม่
+onboarding.title	Finish your profile	ตั้งค่าโปรไฟล์ให้เสร็จ
+onboarding.body	Pick a username and confirm your age. You need to be 13 or older.	เลือกชื่อผู้ใช้และยืนยันอายุ ต้องมีอายุ 13 ปีขึ้นไป
+onboarding.continue	Continue	ดำเนินการต่อ
+server.title	Connect to server	เชื่อมต่อเซิร์ฟเวอร์
+server.body	This build has no server settings. Paste your Supabase Project URL and publishable key. They are stored in the Keychain.	build นี้ยังไม่มีค่าเซิร์ฟเวอร์ วาง Project URL และ publishable key ของ Supabase ค่าจะถูกเก็บใน Keychain
+server.invalid	Check the URL (must start with https://) and the key.	ตรวจสอบ URL (ต้องขึ้นต้นด้วย https://) และ key
+error.generic	Something went wrong. Please try again.	เกิดข้อผิดพลาด ลองใหม่อีกครั้ง
+error.network	Can't reach the server. Check your internet connection.	เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ต
+error.actionFailed	Couldn't save that. Please try again.	บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง
+feed.empty	No videos yet.	ยังไม่มีคลิป
+common.retry	Try again	ลองใหม่
+settings.account	Account	บัญชี
+settings.email	Email	อีเมล
+settings.server	Server	เซิร์ฟเวอร์
+settings.signOut	Sign out	ออกจากระบบ
+settings.signOutConfirm	Sign out of Flicko?	ออกจาก Flicko ใช่ไหม?

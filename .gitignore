@@ -18,3 +18,7 @@ android/local.properties
 
 # Python
 __pycache__/
+
+# ค่าเชื่อมต่อ Supabase ที่ CI สร้างจาก GitHub Secrets (ห้าม commit)
+ios/Flicko/Resources/SupabaseConfig.plist
+android/supabase.properties

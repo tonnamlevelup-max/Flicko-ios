@@ -28,6 +28,12 @@ jobs:
       - name: Check localization keys
         run: python3 scripts/check_strings.py ios
 
+      - name: Write Supabase config (from GitHub Secrets)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: python3 scripts/write_supabase_config.py
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -85,6 +91,12 @@ jobs:
 
       - name: Check localization keys
         run: python3 scripts/check_strings.py android
+
+      - name: Write Supabase config (from GitHub Secrets)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: python3 scripts/write_supabase_config.py
 
       - name: Build debug APK
         working-directory: android

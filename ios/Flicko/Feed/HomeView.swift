@@ -37,8 +37,16 @@ struct HomeView: View {
     private var feedContent: some View {
         switch feed {
         case .forYou:
-            FeedView(videos: store.forYouVideos, isActive: feedIsActive, onOpenProfile: openProfile)
-                .ignoresSafeArea(.container, edges: .top)
+            if store.forYouVideos.isEmpty {
+                FeedStatusView(
+                    isLoading: store.isLoadingFeed,
+                    errorKey: store.feedErrorKey,
+                    onRetry: { Task { await store.refreshFeeds() } }
+                )
+            } else {
+                FeedView(videos: store.forYouVideos, isActive: feedIsActive, onOpenProfile: openProfile)
+                    .ignoresSafeArea(.container, edges: .top)
+            }
         case .following:
             if store.followingVideos.isEmpty {
                 FollowingEmptyView(onGoForYou: { feed = .forYou })
@@ -130,6 +138,43 @@ struct FollowingEmptyView: View {
             }
             .buttonStyle(.plain)
             .padding(.top, 4)
+        }
+        .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black)
+    }
+}
+
+/// ฟีดว่าง: กำลังโหลด / โหลดไม่ได้ / ยังไม่มีคลิป
+struct FeedStatusView: View {
+    let isLoading: Bool
+    let errorKey: String?
+    let onRetry: () -> Void
+
+    @EnvironmentObject private var loc: Localizer
+
+    var body: some View {
+        VStack(spacing: 14) {
+            if isLoading {
+                ProgressView()
+                    .tint(Color.white)
+            } else {
+                Image(systemName: errorKey == nil ? "play.rectangle.on.rectangle" : "wifi.exclamationmark")
+                    .font(.system(size: 40))
+                    .foregroundStyle(Theme.brandGradient)
+                Text(loc.t(errorKey ?? "feed.empty"))
+                    .font(.system(size: 16, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                Button(action: onRetry) {
+                    Text(loc.t("common.retry"))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                        .padding(.horizontal, 22)
+                        .padding(.vertical, 10)
+                        .background(Capsule().fill(Theme.brand))
+                }
+                .buttonStyle(.plain)
+            }
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

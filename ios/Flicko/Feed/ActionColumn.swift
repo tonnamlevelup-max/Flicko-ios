@@ -17,7 +17,7 @@ struct ActionColumn: View {
             commentButton
             saveButton
             shareButton
-            SpinningDisc(sound: store.sound(video.soundID), isSpinning: isPlaying)
+            SpinningDisc(hue: video.soundHue, isSpinning: isPlaying)
                 .padding(.top, 6)
         }
         .frame(width: 62)
@@ -26,7 +26,7 @@ struct ActionColumn: View {
     // MARK: - Avatar + follow
 
     private var showFollowBadge: Bool {
-        video.authorID != AppStore.meID && !store.isFollowing(video.authorID)
+        video.authorID != store.myID && !store.isFollowing(video.authorID)
     }
 
     private var avatarButton: some View {
@@ -151,7 +151,7 @@ struct ActionLabel: View {
 
 /// แผ่นเสียงหมุนขณะคลิปเล่น
 struct SpinningDisc: View {
-    let sound: Sound?
+    let hue: Double
     let isSpinning: Bool
 
     var body: some View {
@@ -168,7 +168,7 @@ struct SpinningDisc: View {
     }
 
     private var coverHue: Double {
-        sound?.coverHue ?? 0.1
+        hue
     }
 
     private var disc: some View {

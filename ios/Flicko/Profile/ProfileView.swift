@@ -12,13 +12,14 @@ struct ProfileView: View {
 
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var loc: Localizer
+    @EnvironmentObject private var auth: AuthService
 
     @State private var tab: ProfileTab = .videos
     @State private var feedLaunch: FeedLaunch? = nil
     @State private var showEdit: Bool = false
     @State private var showSettings: Bool = false
 
-    private var isMe: Bool { userID == AppStore.meID }
+    private var isMe: Bool { userID == store.myID }
 
     private var profile: UserProfile? { store.user(userID) }
 
@@ -38,7 +39,18 @@ struct ProfileView: View {
             }
         }
         .background(Color.black)
-        .navigationTitle(profile?.displayName ?? "")
+        .refreshable {
+            await reload()
+        }
+        .task(id: userID) {
+            await reload()
+        }
+        .onChange(of: tab) { _, newTab in
+            if isMe && newTab != .videos {
+                Task { await store.loadLikedAndSaved() }
+            }
+        }
+        .navigationTitle(profile?.shownName ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if isMe {
@@ -59,10 +71,18 @@ struct ProfileView: View {
         .sheet(isPresented: $showSettings) {
             SettingsView()
                 .flickoEnvironment(store: store, localizer: loc)
+                .environmentObject(auth)
         }
         .fullScreenCover(item: $feedLaunch) { launch in
             FeedCover(launch: launch)
                 .flickoEnvironment(store: store, localizer: loc)
+        }
+    }
+
+    private func reload() async {
+        await store.loadProfile(userID)
+        if isMe {
+            await store.loadLikedAndSaved()
         }
     }
 

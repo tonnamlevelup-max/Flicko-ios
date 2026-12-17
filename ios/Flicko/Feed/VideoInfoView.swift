@@ -44,7 +44,7 @@ struct VideoInfoView: View {
     }
 
     private var soundTitle: String {
-        store.sound(video.soundID)?.displayTitle ?? ""
+        video.soundDisplayTitle
     }
 
     private var soundRow: some View {

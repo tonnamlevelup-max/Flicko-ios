@@ -51,7 +51,7 @@ struct AvatarView: View {
     }
 
     private var initial: String {
-        let name: String = user?.displayName ?? "?"
+        let name: String = user?.shownName ?? "?"
         return String(name.prefix(1)).uppercased()
     }
 

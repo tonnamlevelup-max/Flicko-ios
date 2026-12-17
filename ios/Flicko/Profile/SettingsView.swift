@@ -2,7 +2,10 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var loc: Localizer
+    @EnvironmentObject private var auth: AuthService
+    @EnvironmentObject private var store: AppStore
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmSignOut: Bool = false
     @State private var selectedLanguage: AppLanguage = .english
 
     var body: some View {
@@ -21,6 +24,18 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    row(title: loc.t("settings.email"), value: auth.email ?? "-")
+                    row(title: loc.t("settings.server"), value: auth.serverHost)
+                    Button(role: .destructive) {
+                        confirmSignOut = true
+                    } label: {
+                        Text(loc.t("settings.signOut"))
+                    }
+                } header: {
+                    Text(loc.t("settings.account"))
+                }
+
+                Section {
                     row(title: loc.t("settings.version"), value: versionText)
                     row(title: loc.t("settings.phase"), value: loc.t("settings.phaseValue"))
                 } header: {
@@ -36,6 +51,16 @@ struct SettingsView: View {
                     Button(loc.t("common.done")) { dismiss() }
                         .fontWeight(.semibold)
                 }
+            }
+            .confirmationDialog(loc.t("settings.signOutConfirm"), isPresented: $confirmSignOut, titleVisibility: .visible) {
+                Button(loc.t("settings.signOut"), role: .destructive) {
+                    Task {
+                        store.reset()
+                        await auth.signOut()
+                        dismiss()
+                    }
+                }
+                Button(loc.t("common.cancel"), role: .cancel) {}
             }
             .onAppear {
                 selectedLanguage = loc.language

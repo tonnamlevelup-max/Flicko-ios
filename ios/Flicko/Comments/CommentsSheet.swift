@@ -10,6 +10,8 @@ struct CommentsSheet: View {
 
     @State private var draft: String = ""
     @State private var replyTarget: Comment? = nil
+    @State private var isLoading: Bool = true
+    @State private var isSending: Bool = false
     @FocusState private var inputFocused: Bool
 
     var body: some View {
@@ -20,6 +22,10 @@ struct CommentsSheet: View {
             inputBar
         }
         .background(Theme.surface)
+        .task {
+            await store.loadComments(videoID)
+            isLoading = false
+        }
     }
 
     private var topLevel: [Comment] {
@@ -27,7 +33,7 @@ struct CommentsSheet: View {
     }
 
     private var totalCount: Int {
-        guard let video = store.videos.first(where: { $0.id == videoID }) else { return 0 }
+        guard let video = store.video(videoID) else { return 0 }
         return store.commentCount(video)
     }
 
@@ -55,7 +61,10 @@ struct CommentsSheet: View {
 
     @ViewBuilder
     private var commentList: some View {
-        if topLevel.isEmpty {
+        if isLoading && topLevel.isEmpty {
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if topLevel.isEmpty {
             VStack(spacing: 10) {
                 Image(systemName: "ellipsis.bubble")
                     .font(.system(size: 36))
@@ -97,7 +106,7 @@ struct CommentsSheet: View {
     }
 
     private var canSend: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !isSending && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var inputBar: some View {
@@ -154,10 +163,17 @@ struct CommentsSheet: View {
         guard canSend else { return }
         // ตอบกลับคอมเมนต์ย่อยจะไปอยู่ใต้คอมเมนต์หลักเสมอ (ซ้อนแค่ 1 ชั้น)
         let parent: String? = replyTarget.map { $0.parentID ?? $0.id }
-        store.addComment(videoID: videoID, text: draft, parentID: parent)
-        draft = ""
-        replyTarget = nil
-        inputFocused = false
+        let text: String = draft
+        isSending = true
+        Task {
+            let ok: Bool = await store.addComment(videoID: videoID, text: text, parentID: parent)
+            isSending = false
+            if ok {
+                draft = ""
+                replyTarget = nil
+                inputFocused = false
+            }
+        }
     }
 }
 
@@ -197,13 +213,13 @@ struct CommentRow: View {
     }
 
     private var author: UserProfile? {
-        store.user(comment.authorID)
+        store.user(comment.authorID) ?? comment.authorStub
     }
 
     private var likeButton: some View {
-        let liked: Bool = store.isCommentLiked(comment.id)
+        let liked: Bool = store.isCommentLiked(comment)
         return Button {
-            store.toggleCommentLike(comment.id)
+            store.toggleCommentLike(comment)
         } label: {
             VStack(spacing: 2) {
                 Image(systemName: liked ? "heart.fill" : "heart")

@@ -1,7 +1,7 @@
 import Foundation
 
 // หมายเหตุ: ทุกโมเดลที่ Codable ใช้ decodeIfPresent กับฟิลด์ที่ไม่ใช่ id
-// เพื่อให้เพิ่มฟิลด์ใหม่ในอนาคตได้โดยข้อมูลเก่าไม่พัง
+// เพื่อให้เพิ่มคอลัมน์ใหม่ในฐานข้อมูลได้โดยแอปเวอร์ชันเก่าไม่พัง
 
 struct UserProfile: Identifiable, Codable, Equatable, Hashable {
     var id: String
@@ -14,6 +14,8 @@ struct UserProfile: Identifiable, Codable, Equatable, Hashable {
     var followingCount: Int
     var likeCount: Int
     var isVerified: Bool
+    var onboarded: Bool
+    var followedByMe: Bool
 
     init(
         id: String,
@@ -25,7 +27,9 @@ struct UserProfile: Identifiable, Codable, Equatable, Hashable {
         followerCount: Int = 0,
         followingCount: Int = 0,
         likeCount: Int = 0,
-        isVerified: Bool = false
+        isVerified: Bool = false,
+        onboarded: Bool = true,
+        followedByMe: Bool = false
     ) {
         self.id = id
         self.username = username
@@ -37,18 +41,28 @@ struct UserProfile: Identifiable, Codable, Equatable, Hashable {
         self.followingCount = followingCount
         self.likeCount = likeCount
         self.isVerified = isVerified
+        self.onboarded = onboarded
+        self.followedByMe = followedByMe
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, username, displayName, bio, avatarHue, avatarURL
-        case followerCount, followingCount, likeCount, isVerified
+        case id, username, bio
+        case displayName = "display_name"
+        case avatarHue = "avatar_hue"
+        case avatarURL = "avatar_url"
+        case followerCount = "follower_count"
+        case followingCount = "following_count"
+        case likeCount = "like_count"
+        case isVerified = "is_verified"
+        case onboarded
+        case followedByMe = "followed_by_me"
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
         username = try c.decodeIfPresent(String.self, forKey: .username) ?? "user"
-        displayName = try c.decodeIfPresent(String.self, forKey: .displayName) ?? "User"
+        displayName = try c.decodeIfPresent(String.self, forKey: .displayName) ?? ""
         bio = try c.decodeIfPresent(String.self, forKey: .bio) ?? ""
         avatarHue = try c.decodeIfPresent(Double.self, forKey: .avatarHue) ?? 0.6
         avatarURL = try c.decodeIfPresent(String.self, forKey: .avatarURL)
@@ -56,83 +70,64 @@ struct UserProfile: Identifiable, Codable, Equatable, Hashable {
         followingCount = try c.decodeIfPresent(Int.self, forKey: .followingCount) ?? 0
         likeCount = try c.decodeIfPresent(Int.self, forKey: .likeCount) ?? 0
         isVerified = try c.decodeIfPresent(Bool.self, forKey: .isVerified) ?? false
-    }
-}
-
-struct Sound: Identifiable, Codable, Equatable, Hashable {
-    var id: String
-    var title: String
-    var artist: String
-    var coverHue: Double
-
-    init(id: String, title: String, artist: String, coverHue: Double = 0.1) {
-        self.id = id
-        self.title = title
-        self.artist = artist
-        self.coverHue = coverHue
+        onboarded = try c.decodeIfPresent(Bool.self, forKey: .onboarded) ?? true
+        followedByMe = try c.decodeIfPresent(Bool.self, forKey: .followedByMe) ?? false
     }
 
-    enum CodingKeys: String, CodingKey {
-        case id, title, artist, coverHue
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(String.self, forKey: .id)
-        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
-        artist = try c.decodeIfPresent(String.self, forKey: .artist) ?? ""
-        coverHue = try c.decodeIfPresent(Double.self, forKey: .coverHue) ?? 0.1
-    }
-
-    var displayTitle: String {
-        artist.isEmpty ? title : "\(title) · \(artist)"
+    /// ชื่อที่แสดง ถ้าว่างใช้ username
+    var shownName: String {
+        displayName.isEmpty ? username : displayName
     }
 }
 
 struct Video: Identifiable, Codable, Equatable, Hashable {
     var id: String
     var authorID: String
-    /// "bundle://clip1.mp4" = ไฟล์ในแอป, หรือ https://... = ไฟล์จาก backend (เฟส 2)
+    /// "bundle://clip1.mp4" = ไฟล์ในแอป, หรือ https://... = ไฟล์จาก Storage (เฟส 3)
     var videoURL: String
-    /// ชื่อรูปใน Assets (เฟส 1) หรือ URL รูปปก (เฟส 2)
+    /// ชื่อรูปใน Assets หรือ URL รูปปก
     var thumbnailName: String?
     var caption: String
-    var soundID: String
+    var soundTitle: String
+    var soundArtist: String
+    var soundHue: Double
     var likeCount: Int
     var saveCount: Int
     var shareCount: Int
     var viewCount: Int
+    var commentCount: Int
+    var likedByMe: Bool
+    var savedByMe: Bool
+    var followingAuthor: Bool
     var createdAt: Date
 
-    init(
-        id: String,
-        authorID: String,
-        videoURL: String,
-        thumbnailName: String?,
-        caption: String,
-        soundID: String,
-        likeCount: Int,
-        saveCount: Int,
-        shareCount: Int,
-        viewCount: Int,
-        createdAt: Date
-    ) {
-        self.id = id
-        self.authorID = authorID
-        self.videoURL = videoURL
-        self.thumbnailName = thumbnailName
-        self.caption = caption
-        self.soundID = soundID
-        self.likeCount = likeCount
-        self.saveCount = saveCount
-        self.shareCount = shareCount
-        self.viewCount = viewCount
-        self.createdAt = createdAt
-    }
+    // ข้อมูลผู้โพสต์ที่มากับแถวของ video_feed
+    var authorUsername: String
+    var authorDisplayName: String
+    var authorAvatarHue: Double
+    var authorIsVerified: Bool
 
     enum CodingKeys: String, CodingKey {
-        case id, authorID, videoURL, thumbnailName, caption, soundID
-        case likeCount, saveCount, shareCount, viewCount, createdAt
+        case id, caption
+        case authorID = "author_id"
+        case videoURL = "video_url"
+        case thumbnailName = "thumbnail_url"
+        case soundTitle = "sound_title"
+        case soundArtist = "sound_artist"
+        case soundHue = "sound_hue"
+        case likeCount = "like_count"
+        case saveCount = "save_count"
+        case shareCount = "share_count"
+        case viewCount = "view_count"
+        case commentCount = "comment_count"
+        case likedByMe = "liked_by_me"
+        case savedByMe = "saved_by_me"
+        case followingAuthor = "following_author"
+        case createdAt = "created_at"
+        case authorUsername = "author_username"
+        case authorDisplayName = "author_display_name"
+        case authorAvatarHue = "author_avatar_hue"
+        case authorIsVerified = "author_is_verified"
     }
 
     init(from decoder: Decoder) throws {
@@ -142,12 +137,38 @@ struct Video: Identifiable, Codable, Equatable, Hashable {
         videoURL = try c.decodeIfPresent(String.self, forKey: .videoURL) ?? ""
         thumbnailName = try c.decodeIfPresent(String.self, forKey: .thumbnailName)
         caption = try c.decodeIfPresent(String.self, forKey: .caption) ?? ""
-        soundID = try c.decodeIfPresent(String.self, forKey: .soundID) ?? ""
+        soundTitle = try c.decodeIfPresent(String.self, forKey: .soundTitle) ?? "original sound"
+        soundArtist = try c.decodeIfPresent(String.self, forKey: .soundArtist) ?? ""
+        soundHue = try c.decodeIfPresent(Double.self, forKey: .soundHue) ?? 0.1
         likeCount = try c.decodeIfPresent(Int.self, forKey: .likeCount) ?? 0
         saveCount = try c.decodeIfPresent(Int.self, forKey: .saveCount) ?? 0
         shareCount = try c.decodeIfPresent(Int.self, forKey: .shareCount) ?? 0
         viewCount = try c.decodeIfPresent(Int.self, forKey: .viewCount) ?? 0
+        commentCount = try c.decodeIfPresent(Int.self, forKey: .commentCount) ?? 0
+        likedByMe = try c.decodeIfPresent(Bool.self, forKey: .likedByMe) ?? false
+        savedByMe = try c.decodeIfPresent(Bool.self, forKey: .savedByMe) ?? false
+        followingAuthor = try c.decodeIfPresent(Bool.self, forKey: .followingAuthor) ?? false
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        authorUsername = try c.decodeIfPresent(String.self, forKey: .authorUsername) ?? ""
+        authorDisplayName = try c.decodeIfPresent(String.self, forKey: .authorDisplayName) ?? ""
+        authorAvatarHue = try c.decodeIfPresent(Double.self, forKey: .authorAvatarHue) ?? 0.6
+        authorIsVerified = try c.decodeIfPresent(Bool.self, forKey: .authorIsVerified) ?? false
+    }
+
+    var soundDisplayTitle: String {
+        soundArtist.isEmpty ? soundTitle : "\(soundTitle) · \(soundArtist)"
+    }
+
+    /// โปรไฟล์ย่อของผู้โพสต์ (ใช้เติม cache ถ้ายังไม่เคยโหลดโปรไฟล์เต็ม)
+    var authorStub: UserProfile {
+        UserProfile(
+            id: authorID,
+            username: authorUsername,
+            displayName: authorDisplayName,
+            avatarHue: authorAvatarHue,
+            isVerified: authorIsVerified,
+            followedByMe: followingAuthor
+        )
     }
 
     var playableURL: URL? {
@@ -166,24 +187,26 @@ struct Comment: Identifiable, Codable, Equatable, Hashable {
     var id: String
     var videoID: String
     var authorID: String
+    var parentID: String?
     var text: String
     var likeCount: Int
+    var likedByMe: Bool
     var createdAt: Date
-    /// nil = คอมเมนต์หลัก, มีค่า = ตอบกลับคอมเมนต์นั้น
-    var parentID: String?
-
-    init(id: String, videoID: String, authorID: String, text: String, likeCount: Int, createdAt: Date, parentID: String?) {
-        self.id = id
-        self.videoID = videoID
-        self.authorID = authorID
-        self.text = text
-        self.likeCount = likeCount
-        self.createdAt = createdAt
-        self.parentID = parentID
-    }
+    var authorUsername: String
+    var authorDisplayName: String
+    var authorAvatarHue: Double
 
     enum CodingKeys: String, CodingKey {
-        case id, videoID, authorID, text, likeCount, createdAt, parentID
+        case id, text
+        case videoID = "video_id"
+        case authorID = "author_id"
+        case parentID = "parent_id"
+        case likeCount = "like_count"
+        case likedByMe = "liked_by_me"
+        case createdAt = "created_at"
+        case authorUsername = "author_username"
+        case authorDisplayName = "author_display_name"
+        case authorAvatarHue = "author_avatar_hue"
     }
 
     init(from decoder: Decoder) throws {
@@ -191,10 +214,18 @@ struct Comment: Identifiable, Codable, Equatable, Hashable {
         id = try c.decode(String.self, forKey: .id)
         videoID = try c.decodeIfPresent(String.self, forKey: .videoID) ?? ""
         authorID = try c.decodeIfPresent(String.self, forKey: .authorID) ?? ""
+        parentID = try c.decodeIfPresent(String.self, forKey: .parentID)
         text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
         likeCount = try c.decodeIfPresent(Int.self, forKey: .likeCount) ?? 0
+        likedByMe = try c.decodeIfPresent(Bool.self, forKey: .likedByMe) ?? false
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
-        parentID = try c.decodeIfPresent(String.self, forKey: .parentID)
+        authorUsername = try c.decodeIfPresent(String.self, forKey: .authorUsername) ?? ""
+        authorDisplayName = try c.decodeIfPresent(String.self, forKey: .authorDisplayName) ?? ""
+        authorAvatarHue = try c.decodeIfPresent(Double.self, forKey: .authorAvatarHue) ?? 0.6
+    }
+
+    var authorStub: UserProfile {
+        UserProfile(id: authorID, username: authorUsername, displayName: authorDisplayName, avatarHue: authorAvatarHue)
     }
 }
 
@@ -203,44 +234,4 @@ struct HashtagStat: Identifiable, Hashable {
     let videoCount: Int
     let viewCount: Int
     var id: String { tag }
-}
-
-/// สถานะที่เก็บในเครื่อง (ไลก์ บันทึก ติดตาม โปรไฟล์ของฉัน คอมเมนต์ที่ฉันเขียน)
-struct LocalState: Codable, Equatable {
-    var me: UserProfile
-    var likedVideoIDs: Set<String>
-    var savedVideoIDs: Set<String>
-    var followingIDs: Set<String>
-    var likedCommentIDs: Set<String>
-    var myComments: [Comment]
-
-    init(
-        me: UserProfile,
-        likedVideoIDs: Set<String> = [],
-        savedVideoIDs: Set<String> = [],
-        followingIDs: Set<String> = [],
-        likedCommentIDs: Set<String> = [],
-        myComments: [Comment] = []
-    ) {
-        self.me = me
-        self.likedVideoIDs = likedVideoIDs
-        self.savedVideoIDs = savedVideoIDs
-        self.followingIDs = followingIDs
-        self.likedCommentIDs = likedCommentIDs
-        self.myComments = myComments
-    }
-
-    enum CodingKeys: String, CodingKey {
-        case me, likedVideoIDs, savedVideoIDs, followingIDs, likedCommentIDs, myComments
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        me = try c.decodeIfPresent(UserProfile.self, forKey: .me) ?? MockData.defaultMe
-        likedVideoIDs = try c.decodeIfPresent(Set<String>.self, forKey: .likedVideoIDs) ?? []
-        savedVideoIDs = try c.decodeIfPresent(Set<String>.self, forKey: .savedVideoIDs) ?? []
-        followingIDs = try c.decodeIfPresent(Set<String>.self, forKey: .followingIDs) ?? []
-        likedCommentIDs = try c.decodeIfPresent(Set<String>.self, forKey: .likedCommentIDs) ?? []
-        myComments = try c.decodeIfPresent([Comment].self, forKey: .myComments) ?? []
-    }
 }
