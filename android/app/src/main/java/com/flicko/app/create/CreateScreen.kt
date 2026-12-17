@@ -595,13 +595,15 @@ private fun SegmentProgress(segments: List<Long>, currentMs: Long, maxMs: Long) 
 // ---------- Editor: ตัดช่วง + แคปชัน + โพสต์ ----------
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorScreen(
+internal fun EditorScreen(
     input: EditorInput,
     sound: SoundChoice?,
     soundFile: java.io.File?,
     onBack: () -> Unit,
     onPosted: () -> Unit,
+    draft: VideoDraft? = null,
 ) {
     val context = LocalContext.current
     val store = LocalAppStore.current
@@ -609,10 +611,17 @@ private fun EditorScreen(
     val maxEnd = input.durationMs.coerceAtLeast(CameraController.MIN_MS)
     var startMs by remember { mutableStateOf(0f) }
     var endMs by remember { mutableStateOf(minOf(maxEnd, CameraController.MAX_MS).toFloat()) }
-    var caption by remember { mutableStateOf(input.remix?.defaultCaption ?: "") }
+    var caption by remember { mutableStateOf(draft?.caption ?: input.remix?.defaultCaption ?: "") }
     var stageRes by remember { mutableStateOf<Int?>(null) }
     var errorRes by remember { mutableStateOf<Int?>(null) }
-    var style by remember { mutableStateOf(EditStyle()) }
+    var style by remember { mutableStateOf(draft?.style ?: EditStyle()) }
+    // เพลงที่เลือก (เริ่มจาก "ใช้เสียงนี้" / ร่าง เปลี่ยนได้จากคลังเพลง)
+    var chosenSound by remember { mutableStateOf(sound) }
+    var chosenFile by remember { mutableStateOf(soundFile) }
+    var showMusic by remember { mutableStateOf(false) }
+    LaunchedEffect(soundFile) {
+        if (chosenSound == sound && soundFile != null) chosenFile = soundFile
+    }
     var outputWidth by remember { mutableIntStateOf(540) }
     LaunchedEffect(input.uri) { outputWidth = VideoEffects.outputWidth(context, input.uri) }
 
@@ -628,8 +637,8 @@ private fun EditorScreen(
         onDispose { player.release() }
     }
     // พรีวิวเสียงที่เลือก (ปิดเสียงคลิปเดิม)
-    val soundPlayer = remember(soundFile) {
-        soundFile?.let { file ->
+    val soundPlayer = remember(chosenFile) {
+        chosenFile?.let { file ->
             ExoPlayer.Builder(context).build().apply {
                 setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
                 repeatMode = Player.REPEAT_MODE_ALL
@@ -638,9 +647,26 @@ private fun EditorScreen(
             }
         }
     }
-    DisposableEffect(soundPlayer) {
-        player.volume = if (soundPlayer != null) 0f else 1f
+    DisposableEffect(soundPlayer, chosenSound) {
+        player.volume = if (soundPlayer != null || chosenSound != null) 0f else 1f
+        soundPlayer?.seekTo(0)
+        player.seekTo(startMs.toLong())
         onDispose { soundPlayer?.release() }
+    }
+    if (showMusic) {
+        MusicPickerSheet(
+            currentId = chosenSound?.soundId,
+            onDismiss = { showMusic = false },
+            onPick = { track ->
+                showMusic = false
+                chosenSound = track.soundChoice
+                chosenFile = null
+                scope.launch {
+                    val file = MusicLibrary.file(context, track)
+                    if (chosenSound?.soundId == track.id) chosenFile = file
+                }
+            },
+        )
     }
     // พรีวิวฟิลเตอร์/ข้อความแบบสด (รอพิมพ์หยุดก่อนนิดหนึ่ง)
     LaunchedEffect(style, outputWidth) {
@@ -659,10 +685,47 @@ private fun EditorScreen(
         }
     }
 
+    fun saveDraft() {
+        errorRes = null
+        player.pause()
+        soundPlayer?.pause()
+        stageRes = R.string.drafts_saving
+        val meta = VideoDraft.create(draft?.id, caption, style, chosenSound ?: input.remix?.sound)
+        val start = startMs.toLong()
+        val end = endMs.toLong()
+        val untouched = draft != null && start <= 10 && end >= input.durationMs - 50
+        scope.launch {
+            try {
+                val library = DraftLibrary.get(context)
+                val remixSource = input.remix
+                val remixFile = input.remixFile
+                val file = when {
+                    untouched && draft != null -> library.videoFile(draft.id)
+                    remixSource != null && remixFile != null ->
+                        VideoProcessing.exportRemix(context, input.uri, remixFile, remixSource)
+                    // เก็บช่วงที่ตัดแล้วพร้อมเสียงเดิม (ฟิลเตอร์/ข้อความ/เพลงเก็บเป็นค่าตั้ง ไว้แก้ต่อได้)
+                    else -> VideoProcessing.exportForUpload(context, input.uri, start, end)
+                }
+                val cover = VideoProcessing.coverJpeg(file)
+                if (!library.save(file, cover, meta)) throw IllegalStateException("save failed")
+                store.toastRes = R.string.drafts_saved
+                stageRes = null
+                onPosted()
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                stageRes = null
+                errorRes = R.string.drafts_saveFailed
+                player.play()
+            }
+        }
+    }
+
     fun post() {
         errorRes = null
         player.pause()
         soundPlayer?.pause()
+        val sound = chosenSound
+        val soundFile = chosenFile
         if (sound != null && soundFile == null) {
             errorRes = R.string.create_prepareFailed
             return
@@ -691,6 +754,7 @@ private fun EditorScreen(
                     }
                 }
                 file.delete()
+                draft?.let { DraftLibrary.get(context).delete(it.id) }
                 store.toastRes = R.string.editor_posted
                 stageRes = null
                 onPosted()
@@ -797,19 +861,37 @@ private fun EditorScreen(
                 if (input.durationMs > CameraController.MAX_MS) {
                     Text(stringResource(R.string.editor_maxHint), color = FlickoColors.TextTertiary, fontSize = 12.sp)
                 }
-                if (sound != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(FlickoColors.SurfaceRaised)
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                ) {
                     Text(
-                        "♪ " + sound.displayTitle,
+                        "♪ " + (chosenSound?.displayTitle ?: stringResource(R.string.music_add)),
                         color = Color.White,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(FlickoColors.SurfaceRaised)
-                            .padding(12.dp),
+                        modifier = Modifier.weight(1f),
                     )
+                    TextButton(onClick = { showMusic = true }) {
+                        Text(
+                            stringResource(if (chosenSound == null) R.string.music_browse else R.string.music_change),
+                            color = FlickoColors.BrandSecondary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    if (chosenSound != null) {
+                        TextButton(onClick = {
+                            chosenSound = null
+                            chosenFile = null
+                        }) {
+                            Text("✕", color = FlickoColors.TextTertiary)
+                        }
+                    }
                 }
                 Text(stringResource(R.string.editor_filters), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Row(
@@ -906,6 +988,17 @@ private fun EditorScreen(
                 } else {
                     Text(stringResource(R.string.editor_post), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(FlickoColors.SurfaceRaised)
+                    .clickable(enabled = !busy) { saveDraft() },
+            ) {
+                Text(stringResource(R.string.drafts_save), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
             Text(stringResource(R.string.editor_rules), color = FlickoColors.TextTertiary, fontSize = 12.sp)
         }

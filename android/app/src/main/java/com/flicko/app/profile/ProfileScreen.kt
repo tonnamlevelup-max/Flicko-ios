@@ -81,8 +81,12 @@ fun ProfileScreen(
     onMessage: (() -> Unit)? = null,
     onStats: () -> Unit = {},
     onOpenFollows: (String) -> Unit = {},
+    onOpenDrafts: () -> Unit = {},
 ) {
     val store = LocalAppStore.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val drafts = com.flicko.app.create.DraftLibrary.get(context)
+    var nicknameOpen by remember { mutableStateOf(false) }
     val isMe = userId == store.myId
     val profile = store.user(userId)
     var tab by rememberSaveable { mutableStateOf(ProfileTab.Videos) }
@@ -92,6 +96,9 @@ fun ProfileScreen(
     val scope = rememberCoroutineScope()
     val blocked = !isMe && store.isBlocked(userId)
 
+    if (nicknameOpen && profile != null) {
+        NicknameDialog(user = profile, onDismiss = { nicknameOpen = false })
+    }
     if (reportUser) {
         ReportSheet(ReportTarget(userId = userId), onDismiss = { reportUser = false })
     }
@@ -128,7 +135,7 @@ fun ProfileScreen(
             .background(FlickoColors.Background),
     ) {
         SimpleTopBar(
-            title = profile?.shownName ?: "",
+            title = profile?.let { store.displayName(it) } ?: "",
             onBack = onBack,
             backDescription = stringResource(R.string.common_back),
             actions = {
@@ -150,6 +157,13 @@ fun ProfileScreen(
                             )
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.nickname_customize)) },
+                                onClick = {
+                                    menuOpen = false
+                                    nicknameOpen = true
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.safety_reportUser)) },
                                 onClick = {
@@ -199,6 +213,11 @@ fun ProfileScreen(
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 ProfileTabs(isMe = isMe, selected = tab, onSelect = { tab = it })
+            }
+            if (isMe && tab == ProfileTab.Videos && drafts.drafts.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    com.flicko.app.create.DraftsEntryRow(count = drafts.drafts.size, onOpen = onOpenDrafts)
+                }
             }
             if (blocked) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -263,6 +282,10 @@ private fun ProfileHeader(
     ) {
         Avatar(user = profile, size = 96.dp)
         Spacer(modifier = Modifier.height(10.dp))
+        val nickname = if (isMe) null else store.nickname(userId)
+        if (nickname != null) {
+            Text(text = nickname, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "@" + (profile?.username ?: ""),

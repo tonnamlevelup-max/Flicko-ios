@@ -37,6 +37,12 @@ class InboxStore(application: Application) : AndroidViewModel(application) {
         private set
     var isLoadingConversations: Boolean by mutableStateOf(false)
         private set
+    var groups: List<GroupConversation> by mutableStateOf(emptyList())
+        private set
+    val groupThreads = mutableStateMapOf<String, List<GroupMessage>>()
+
+    /** แชตกลุ่มที่เปิดอยู่ */
+    var openGroupId: String? = null
 
     /** เพิ่มขึ้นเมื่อผู้ใช้แตะแจ้งเตือน → หน้าแอปเปิดแท็บ Inbox */
     var openRequest: Int by mutableStateOf(0)
@@ -66,6 +72,7 @@ class InboxStore(application: Application) : AndroidViewModel(application) {
         pollJob = viewModelScope.launch {
             while (isActive) {
                 refreshCounts()
+                openGroupId?.let { loadGroupThread(it) }
                 delay(30_000)
             }
         }
@@ -79,6 +86,9 @@ class InboxStore(application: Application) : AndroidViewModel(application) {
         notifications = emptyList()
         conversations = emptyList()
         threads.clear()
+        groups = emptyList()
+        groupThreads.clear()
+        openGroupId = null
         unreadNotifications = 0
         unreadMessages = 0
         openThreadId = null
@@ -89,6 +99,9 @@ class InboxStore(application: Application) : AndroidViewModel(application) {
         if (table == "messages") {
             loadConversations()
             openThreadId?.let { loadThread(it) }
+        } else if (table == "group_messages") {
+            loadGroups()
+            openGroupId?.let { loadGroupThread(it) }
         } else if (table == "notifications" && notifications.isNotEmpty()) {
             loadNotifications()
         }
@@ -200,6 +213,108 @@ class InboxStore(application: Application) : AndroidViewModel(application) {
 
     private fun setReaction(otherId: String, messageId: String, reaction: String?) {
         threads[otherId] = threads[otherId].orEmpty().map { if (it.id == messageId) it.copy(reaction = reaction) else it }
+    }
+
+    // ---- Group chat ----
+
+    suspend fun loadGroups() {
+        val client = api ?: return
+        val array = quietly { client.select("group_conversations", listOf("select" to "*")) } ?: return
+        groups = parse(array) { GroupConversation.fromJson(it) }.sortedByDescending { it.lastAtMillis }
+    }
+
+    fun group(groupId: String): GroupConversation? = groups.firstOrNull { it.groupId == groupId }
+
+    suspend fun loadGroupThread(groupId: String) {
+        val client = api ?: return
+        val array = quietly {
+            client.select(
+                "group_message_feed",
+                listOf("select" to "*", "group_id" to "eq.$groupId", "order" to "created_at.desc", "limit" to "300"),
+            )
+        } ?: return
+        val rows = parse(array) { GroupMessage.fromJson(it) }.reversed()
+        val pending = groupThreads[groupId].orEmpty().filter { it.isPending }
+        groupThreads[groupId] = rows + pending
+        val known = group(groupId)
+        if (known == null || known.unreadCount > 0) {
+            quietly { client.rpc("mark_group_read", JSONObject().put("p_group", groupId)) }
+            groups = groups.map { if (it.groupId == groupId) it.copy(unreadCount = 0) else it }
+            refreshCounts()
+        }
+    }
+
+    suspend fun sendGroup(groupId: String, body: String, me: UserProfile): Boolean {
+        val client = api ?: return false
+        val text = body.trim().take(1000)
+        if (text.isEmpty()) return false
+        val temp = GroupMessage(
+            id = "pending-" + UUID.randomUUID(),
+            groupId = groupId,
+            senderId = me.id,
+            body = text,
+            createdAtMillis = System.currentTimeMillis(),
+            senderUsername = me.username,
+            senderDisplayName = me.displayName,
+            senderAvatarHue = me.avatarHue,
+            senderAvatarUrl = me.avatarUrl,
+            isPending = true,
+        )
+        groupThreads[groupId] = groupThreads[groupId].orEmpty() + temp
+        val ok = quietly {
+            client.insert("group_messages", JSONObject().put("group_id", groupId).put("body", text))
+            true
+        } ?: false
+        groupThreads[groupId] = groupThreads[groupId].orEmpty().filterNot { it.id == temp.id }
+        if (ok) {
+            loadGroupThread(groupId)
+            loadGroups()
+        }
+        return ok
+    }
+
+    /** สร้างกลุ่ม (ไม่รวมเรา สูงสุด 30 คน) คืน id กลุ่ม */
+    suspend fun createGroup(name: String, members: List<String>): String? {
+        val client = api ?: return null
+        val cleaned = name.trim().take(50)
+        if (cleaned.isEmpty() || members.isEmpty()) return null
+        val body = JSONObject().put("p_name", cleaned).put("p_members", JSONArray(members.take(30)))
+        val text = quietly { client.rpcText("create_group", body) } ?: return null
+        val id = text.trim().trim('"')
+        if (id.isEmpty()) return null
+        loadGroups()
+        return id
+    }
+
+    suspend fun addGroupMembers(groupId: String, members: List<String>): Boolean {
+        val client = api ?: return false
+        val ok = quietly {
+            client.rpc("add_group_members", JSONObject().put("p_group", groupId).put("p_members", JSONArray(members)))
+            true
+        } ?: false
+        if (ok) loadGroups()
+        return ok
+    }
+
+    suspend fun leaveGroup(groupId: String): Boolean {
+        val client = api ?: return false
+        val ok = quietly {
+            client.rpc("leave_group", JSONObject().put("p_group", groupId))
+            true
+        } ?: false
+        if (ok) {
+            groups = groups.filterNot { it.groupId == groupId }
+            groupThreads.remove(groupId)
+            refreshCounts()
+        }
+        return ok
+    }
+
+    suspend fun groupMembers(groupId: String): List<UserProfile> {
+        val client = api ?: return emptyList()
+        val text = quietly { client.rpcText("group_members", JSONObject().put("p_group", groupId)) } ?: return emptyList()
+        val array = runCatching { JSONArray(text) }.getOrNull() ?: return emptyList()
+        return parse(array) { UserProfile.fromJson(it) }
     }
 
     private fun <T> parse(array: JSONArray, mapper: (JSONObject) -> T): List<T> =

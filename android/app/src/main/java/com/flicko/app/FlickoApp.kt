@@ -123,6 +123,10 @@ sealed interface Route {
     data class CreateWithSound(val sound: SoundChoice) : Route
     data class Tag(val tag: String) : Route
     data class Sound(val link: FeedLink.Sound) : Route
+    data object Drafts : Route
+    data class DraftEditor(val draftId: String) : Route
+    data class Group(val groupId: String) : Route
+    data object NewGroup : Route
 }
 
 @Composable
@@ -189,6 +193,8 @@ fun FlickoApp(store: AppStore, inbox: InboxStore) {
                                 onOpenProfile = { push(Route.UserProfile(it)) },
                                 onOpenFeed = openFeed,
                                 onNewMessage = { push(Route.NewMessage) },
+                                onOpenGroup = { push(Route.Group(it)) },
+                                onNewGroup = { push(Route.NewGroup) },
                             )
                             AppTab.Profile -> ProfileScreen(
                                 userId = store.myId,
@@ -198,6 +204,7 @@ fun FlickoApp(store: AppStore, inbox: InboxStore) {
                                 onSettings = { push(Route.Settings) },
                                 onStats = { push(Route.Stats) },
                                 onOpenFollows = { kind -> push(Route.FollowList(store.myId, kind)) },
+                                onOpenDrafts = { push(Route.Drafts) },
                             )
                         }
                     }
@@ -355,6 +362,23 @@ private fun RouteScreen(
         Route.Stats -> StatsScreen(onBack = onBack)
         is Route.Remix -> CreateScreen(onClose = onBack, remix = route.choice)
         Route.Create -> CreateScreen(onClose = onBack)
+        Route.Drafts -> com.flicko.app.create.DraftsScreen(
+            onBack = onBack,
+            onOpen = { push(Route.DraftEditor(it)) },
+        )
+        is Route.DraftEditor -> com.flicko.app.create.DraftEditorScreen(draftId = route.draftId, onClose = onBack)
+        is Route.Group -> com.flicko.app.inbox.GroupChatScreen(
+            groupId = route.groupId,
+            onBack = onBack,
+            onOpenFeed = openFeed,
+        )
+        Route.NewGroup -> com.flicko.app.inbox.NewGroupScreen(
+            onBack = onBack,
+            onCreated = { groupId ->
+                onBack()
+                push(Route.Group(groupId))
+            },
+        )
     }
 }
 

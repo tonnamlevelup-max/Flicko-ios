@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -70,6 +71,7 @@ import com.flicko.app.R
 import com.flicko.app.data.AppNotification
 import com.flicko.app.data.ChatMessage
 import com.flicko.app.data.Conversation
+import com.flicko.app.data.GroupConversation
 import com.flicko.app.data.LocalAppStore
 import com.flicko.app.data.LocalInbox
 import com.flicko.app.data.UserProfile
@@ -92,6 +94,8 @@ fun InboxScreen(
     onOpenProfile: (String) -> Unit,
     onOpenFeed: (List<Video>, Int) -> Unit,
     onNewMessage: () -> Unit,
+    onOpenGroup: (String) -> Unit = {},
+    onNewGroup: () -> Unit = {},
 ) {
     val inbox = LocalInbox.current
     val store = LocalAppStore.current
@@ -101,6 +105,7 @@ fun InboxScreen(
     LaunchedEffect(showMessages) {
         if (showMessages) {
             inbox.loadConversations()
+            inbox.loadGroups()
         } else {
             inbox.loadNotifications()
             inbox.markNotificationsRead()
@@ -118,6 +123,9 @@ fun InboxScreen(
             backDescription = "",
             actions = {
                 if (showMessages) {
+                    IconButton(onClick = onNewGroup) {
+                        Icon(Icons.Filled.GroupAdd, contentDescription = stringResource(R.string.group_new), tint = Color.White)
+                    }
                     IconButton(onClick = onNewMessage) {
                         Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.inbox_newMessage), tint = Color.White)
                     }
@@ -166,7 +174,7 @@ fun InboxScreen(
         } else {
             when {
                 inbox.isLoadingConversations -> Loading()
-                inbox.conversations.isEmpty() -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                inbox.conversations.isEmpty() && inbox.groups.isEmpty() -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     Box(modifier = Modifier.height(240.dp)) {
                         Empty(R.string.inbox_messagesEmpty_title, R.string.inbox_messagesEmpty_body)
                     }
@@ -182,8 +190,22 @@ fun InboxScreen(
                     )
                 }
                 else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(inbox.conversations, key = { it.otherId }) { conversation ->
-                        ConversationRow(conversation, store.myId) { onOpenChat(conversation.otherId) }
+                    // แชตส่วนตัว + แชตกลุ่ม เรียงตามข้อความล่าสุด
+                    val merged: List<Pair<Long, Any>> = (
+                        inbox.conversations.map { it.lastAtMillis to (it as Any) } +
+                            inbox.groups.map { it.lastAtMillis to (it as Any) }
+                        ).sortedByDescending { it.first }
+                    items(merged, key = { (_, item) ->
+                        when (item) {
+                            is Conversation -> "dm-" + item.otherId
+                            is GroupConversation -> "group-" + item.groupId
+                            else -> item.hashCode().toString()
+                        }
+                    }) { (_, item) ->
+                        when (item) {
+                            is Conversation -> ConversationRow(item, store.myId) { onOpenChat(item.otherId) }
+                            is GroupConversation -> GroupConversationRow(item, store.myId) { onOpenGroup(item.groupId) }
+                        }
                         HorizontalDivider(color = FlickoColors.Divider)
                     }
                 }
@@ -287,6 +309,7 @@ private fun NotificationRow(item: AppNotification, onOpenProfile: () -> Unit, on
 
 @Composable
 private fun ConversationRow(conversation: Conversation, myId: String, onClick: () -> Unit) {
+    val store = LocalAppStore.current
     val unread = conversation.unreadCount > 0
     val preview = if (conversation.lastSenderId == myId) {
         stringResource(R.string.inbox_youSaid, conversation.lastBody)
@@ -307,7 +330,7 @@ private fun ConversationRow(conversation: Conversation, myId: String, onClick: (
                 .padding(horizontal = 12.dp),
         ) {
             Text(
-                conversation.otherStub.shownName,
+                store.displayName(conversation.otherStub),
                 color = Color.White,
                 fontSize = 15.sp,
                 fontWeight = if (unread) FontWeight.Bold else FontWeight.SemiBold,
@@ -378,7 +401,7 @@ fun ChatScreen(
             .imePadding(),
     ) {
         SimpleTopBar(
-            title = other?.shownName ?: "",
+            title = other?.let { store.displayName(it) } ?: "",
             onBack = onBack,
             backDescription = stringResource(R.string.common_back),
             actions = {
@@ -405,7 +428,7 @@ fun ChatScreen(
                     ) {
                         Avatar(user = other, size = 72.dp)
                         Spacer(modifier = Modifier.height(10.dp))
-                        Text(other?.shownName ?: "", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(other?.let { store.displayName(it) } ?: "", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text("@" + (other?.username ?: ""), color = FlickoColors.TextSecondary, fontSize = 14.sp)
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(stringResource(R.string.chat_start), color = FlickoColors.TextTertiary, fontSize = 13.sp)
@@ -495,15 +518,16 @@ fun ChatScreen(
 }
 
 @Composable
-private fun ChatBubble(
+internal fun ChatBubble(
     message: ChatMessage,
     isMine: Boolean,
     onOpenVideo: (com.flicko.app.data.Video) -> Unit,
+    allowReact: Boolean = true,
     onReact: (String?) -> Unit,
 ) {
     val sticker = EmojiSticker.isSticker(message.body)
     var showPicker by remember { mutableStateOf(false) }
-    val canReact = !isMine && !message.isPending
+    val canReact = allowReact && !isMine && !message.isPending
     Column(
         horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
         modifier = Modifier.fillMaxWidth(),

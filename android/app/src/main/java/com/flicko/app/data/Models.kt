@@ -425,3 +425,73 @@ sealed interface FollowListState {
     data object Hidden : FollowListState
     data object Failed : FollowListState
 }
+
+/** ห้องแชตกลุ่มในรายการข้อความ (view group_conversations) */
+data class GroupConversation(
+    val groupId: String,
+    val name: String,
+    val memberCount: Int,
+    val lastBody: String,
+    val lastSenderId: String,
+    val lastSenderUsername: String,
+    val lastAtMillis: Long,
+    val unreadCount: Int,
+) {
+    companion object {
+        fun fromJson(json: JSONObject): GroupConversation = GroupConversation(
+            groupId = json.getString("group_id"),
+            name = json.optStringOrNull("name") ?: "",
+            memberCount = json.optInt("member_count", 0),
+            lastBody = json.optStringOrNull("last_body") ?: "",
+            lastSenderId = json.optStringOrNull("last_sender_id") ?: "",
+            lastSenderUsername = json.optStringOrNull("last_sender_username") ?: "",
+            lastAtMillis = parseTime(json.optStringOrNull("last_at")),
+            unreadCount = json.optInt("unread_count", 0),
+        )
+    }
+}
+
+/** ข้อความในแชตกลุ่ม (view group_message_feed) */
+data class GroupMessage(
+    val id: String,
+    val groupId: String,
+    val senderId: String,
+    val body: String,
+    val videoId: String? = null,
+    val createdAtMillis: Long,
+    val senderUsername: String,
+    val senderDisplayName: String,
+    val senderAvatarHue: Float,
+    val senderAvatarUrl: String? = null,
+    val isPending: Boolean = false,
+) {
+    val senderStub: UserProfile
+        get() = UserProfile(id = senderId, username = senderUsername, displayName = senderDisplayName, avatarHue = senderAvatarHue, avatarUrl = senderAvatarUrl)
+
+    /** ทำเป็น ChatMessage เพื่อใช้ ChatBubble ตัวเดิม */
+    fun asChatMessage(): ChatMessage = ChatMessage(
+        id = id,
+        senderId = senderId,
+        recipientId = groupId,
+        body = body,
+        createdAtMillis = createdAtMillis,
+        isRead = true,
+        isPending = isPending,
+        videoId = videoId,
+    )
+
+    companion object {
+        fun fromJson(json: JSONObject): GroupMessage = GroupMessage(
+            id = json.getString("id"),
+            groupId = json.optStringOrNull("group_id") ?: "",
+            senderId = json.optStringOrNull("sender_id") ?: "",
+            body = json.optStringOrNull("body") ?: "",
+            videoId = json.optStringOrNull("video_id"),
+            createdAtMillis = parseTime(json.optStringOrNull("created_at")),
+            senderUsername = json.optStringOrNull("sender_username") ?: "",
+            senderDisplayName = json.optStringOrNull("sender_display_name") ?: "",
+            senderAvatarHue = json.optDouble("sender_avatar_hue", 0.6).toFloat(),
+            senderAvatarUrl = json.optStringOrNull("sender_avatar_url"),
+        )
+    }
+}

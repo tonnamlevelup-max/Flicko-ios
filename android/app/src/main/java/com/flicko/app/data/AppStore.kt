@@ -50,6 +50,9 @@ class AppStore(application: Application) : AndroidViewModel(application) {
     private val followOverride = mutableStateMapOf<String, Boolean>()
     private val commentLikeOverride = mutableStateMapOf<String, Boolean>()
 
+    /** ชื่อเล่นที่เราตั้งให้คนอื่น (เห็นแค่เรา) key = user id */
+    val nicknames = mutableStateMapOf<String, String>()
+
     // ---------- Session ----------
 
     fun start(api: SupabaseApi, me: UserProfile) {
@@ -64,11 +67,13 @@ class AppStore(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             refreshAll()
             refreshAdmin()
+            loadNicknames()
         }
     }
 
     fun reset() {
         isAdmin = false
+        nicknames.clear()
         viewedThisSession.clear()
         myId = ""
         users.clear()
@@ -413,6 +418,49 @@ class AppStore(application: Application) : AndroidViewModel(application) {
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             if (e.message.orEmpty().contains("FLICKO_LIST_HIDDEN", ignoreCase = true)) FollowListState.Hidden else FollowListState.Failed
+        }
+    }
+
+    // ---------- Nicknames (เห็นคนเดียว) ----------
+
+    suspend fun loadNicknames() {
+        val client = api ?: return
+        val array = try {
+            client.select("user_nicknames", listOf("select" to "target_id,nickname"))
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            return
+        }
+        val map = HashMap<String, String>()
+        for (index in 0 until array.length()) {
+            val row = array.optJSONObject(index) ?: continue
+            val target = row.optString("target_id")
+            val name = row.optString("nickname")
+            if (target.isNotEmpty() && name.isNotEmpty()) map[target] = name
+        }
+        nicknames.clear()
+        nicknames.putAll(map)
+    }
+
+    fun nickname(userId: String): String? = nicknames[userId]
+
+    /** ชื่อที่แสดง: ชื่อเล่นที่เราตั้ง > ชื่อที่เขาตั้ง > username */
+    fun displayName(user: UserProfile): String =
+        if (user.id != myId) nicknames[user.id] ?: user.shownName else user.shownName
+
+    /** ตั้ง/ลบชื่อเล่น (ว่าง = ลบ) */
+    suspend fun setNickname(userId: String, name: String): Boolean {
+        val client = api ?: return false
+        val cleaned = name.trim().take(30)
+        return try {
+            client.rpc("set_nickname", JSONObject().put("p_target", userId).put("p_nickname", cleaned))
+            if (cleaned.isEmpty()) nicknames.remove(userId) else nicknames[userId] = cleaned
+            toastRes = if (cleaned.isEmpty()) R.string.nickname_cleared else R.string.nickname_saved
+            true
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            toastRes = R.string.error_generic
+            false
         }
     }
 

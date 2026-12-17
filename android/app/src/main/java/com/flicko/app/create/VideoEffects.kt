@@ -169,6 +169,10 @@ object VideoEffects {
 
     /** ดาวน์โหลดคลิปต้นฉบับมาเก็บไว้ (ใช้ดึงเสียง) */
     suspend fun downloadSound(context: Context, url: String): File? = withContext(Dispatchers.IO) {
+        // เพลงจากคลังของ Flicko: ใช้ไฟล์ในแอป ไม่ต้องโหลด
+        MusicLibrary.trackForLink(url)?.let { return@withContext MusicLibrary.file(context, it) }
+        // ร่างที่เก็บเสียงจากไฟล์ในเครื่อง
+        if (url.startsWith("file:")) return@withContext File(android.net.Uri.parse(url).path ?: "").takeIf { it.length() > 0 }
         val digest = MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
         val name = digest.joinToString("") { "%02x".format(it) }
         val dir = File(context.cacheDir, "flicko-sounds").apply { mkdirs() }

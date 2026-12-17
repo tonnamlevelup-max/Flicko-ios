@@ -80,6 +80,13 @@ class RealtimeClient(private val scope: CoroutineScope) {
                                 .put("table", "messages")
                                 .put("filter", "sender_id=eq.$userId"),
                         )
+                        // แชตกลุ่ม: เซิร์ฟเวอร์กรองตามสิทธิ์ (RLS) ส่งมาเฉพาะกลุ่มที่เราอยู่
+                        .put(
+                            JSONObject()
+                                .put("event", "INSERT")
+                                .put("schema", "public")
+                                .put("table", "group_messages"),
+                        )
                     val join = JSONObject()
                         .put("topic", topic)
                         .put("event", "phx_join")

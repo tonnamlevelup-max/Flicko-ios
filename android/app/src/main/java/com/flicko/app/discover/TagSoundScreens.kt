@@ -94,7 +94,9 @@ fun SoundScreen(
     LaunchedEffect(link) { videos = store.videosWithSound(link.id) }
     // คลิปต้นฉบับของเสียงนี้ (ไม่มีแล้ว = คลิปที่เก่าที่สุดที่ใช้เสียงนี้)
     val playable = videos.orEmpty().filter { it.videoUrl.startsWith("http") }
-    val sourceUrl = (playable.firstOrNull { it.id == link.id } ?: playable.minByOrNull { it.createdAtMillis })?.videoUrl
+    // เพลงจากคลังของ Flicko ใช้ไฟล์ในแอป
+    val sourceUrl = com.flicko.app.create.MusicLibrary.track(link.id)?.link
+        ?: (playable.firstOrNull { it.id == link.id } ?: playable.minByOrNull { it.createdAtMillis })?.videoUrl
     CollectionScreen(
         action = sourceUrl?.let { url ->
             stringResource(R.string.sound_use) to { onUseSound(SoundChoice(link.title, link.artist, link.hue, url, link.id)) }

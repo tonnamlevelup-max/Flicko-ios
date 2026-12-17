@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -73,6 +74,7 @@ fun FollowListScreen(userId: String, initialKind: String, onBack: () -> Unit, on
     var state by remember { mutableStateOf<FollowListState>(FollowListState.Loading) }
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
+    var nicknameTarget by remember { mutableStateOf<UserProfile?>(null) }
     LaunchedEffect(kind) {
         state = FollowListState.Loading
         state = store.followList(userId, kind)
@@ -158,17 +160,21 @@ fun FollowListScreen(userId: String, initialKind: String, onBack: () -> Unit, on
                     Icons.Filled.People,
                     stringResource(if (kind == "followers") R.string.follow_emptyFollowers else R.string.follow_emptyFollowing),
                 )
-            } else if (filterUsers(current.users, query).isEmpty()) {
+            } else if (filterUsers(current.users, query, store.nicknames).isEmpty()) {
                 Message(Icons.Filled.Search, stringResource(R.string.follow_noResults))
             } else {
                 val canRemove = kind == "followers" && userId == store.myId
+                nicknameTarget?.let { target ->
+                    NicknameDialog(user = target, onDismiss = { nicknameTarget = null })
+                }
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(filterUsers(current.users, query), key = { it.id }) { user ->
+                    items(filterUsers(current.users, query, store.nicknames), key = { it.id }) { user ->
                         FollowRow(
                             user = user,
                             isFollowersTab = kind == "followers",
                             canRemove = canRemove,
                             onOpenProfile = onOpenProfile,
+                            onNickname = { nicknameTarget = user },
                             onRemove = {
                                 // เอาออกจากจอทันที ถ้าไม่สำเร็จค่อยใส่กลับ
                                 state = FollowListState.Loaded(current.users.filter { it.id != user.id })
@@ -210,6 +216,7 @@ private fun FollowRow(
     isFollowersTab: Boolean,
     canRemove: Boolean,
     onOpenProfile: (String) -> Unit,
+    onNickname: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val store = LocalAppStore.current
@@ -229,7 +236,7 @@ private fun FollowRow(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    user.shownName,
+                    store.displayName(user),
                     color = Color.White,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -279,7 +286,7 @@ private fun FollowRow(
                 )
             }
         }
-        if (canRemove) {
+        if (user.id != store.myId) {
             Box {
                 Icon(
                     imageVector = Icons.Filled.MoreHoriz,
@@ -294,21 +301,35 @@ private fun FollowRow(
                 )
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.follow_remove)) },
-                        leadingIcon = { Icon(Icons.Filled.PersonRemove, contentDescription = null) },
+                        text = { Text(stringResource(R.string.nickname_customize)) },
+                        leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                         onClick = {
                             menuOpen = false
-                            onRemove()
+                            onNickname()
                         },
                     )
+                    if (canRemove) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.follow_remove)) },
+                            leadingIcon = { Icon(Icons.Filled.PersonRemove, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                onRemove()
+                            },
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-private fun filterUsers(users: List<UserProfile>, query: String): List<UserProfile> {
+private fun filterUsers(users: List<UserProfile>, query: String, nicknames: Map<String, String> = emptyMap()): List<UserProfile> {
     val text = query.trim().lowercase().removePrefix("@")
     if (text.isEmpty()) return users
-    return users.filter { it.username.lowercase().contains(text) || it.displayName.lowercase().contains(text) }
+    return users.filter {
+        it.username.lowercase().contains(text) ||
+            it.displayName.lowercase().contains(text) ||
+            nicknames[it.id]?.lowercase()?.contains(text) == true
+    }
 }
