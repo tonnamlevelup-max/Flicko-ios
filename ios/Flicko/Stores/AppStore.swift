@@ -38,10 +38,14 @@ final class AppStore: ObservableObject {
         reset()
         myID = me.id
         users[me.id] = me
-        Task { await refreshAll() }
+        Task {
+            await refreshAll()
+            await refreshAdmin()
+        }
     }
 
     func reset() {
+        isAdmin = false
         myID = ""
         users = [:]
         videosByID = [:]
@@ -256,6 +260,67 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// อัปโหลดรูปโปรไฟล์ (JPEG สี่เหลี่ยมจัตุรัส) หรือ nil = ลบรูป คืน key ข้อความผิดพลาด หรือ nil ถ้าสำเร็จ
+    func setAvatar(jpeg: Data?) async -> String? {
+        let oldURL: String? = me.avatarURL
+        do {
+            var newURL: String? = nil
+            if let jpeg = jpeg {
+                let folder: String = myID.lowercased()
+                let stamp: Int = Int(Date().timeIntervalSince1970)
+                let path: String = "\(folder)/avatar-\(stamp).jpg"
+                try await api.upload(bucket: "avatars", path: path, data: jpeg, contentType: "image/jpeg")
+                newURL = try await api.publicURL(bucket: "avatars", path: path)
+            }
+            let value: Any = newURL ?? NSNull()
+            try await api.rpc("set_my_avatar", body: JSONBody.make(["p_url": value]))
+            var profile: UserProfile = me
+            profile.avatarURL = newURL
+            users[myID] = profile
+            if let oldURL = oldURL, let oldPath = SupabaseAPI.storagePath(fromPublicURL: oldURL, bucket: "avatars") {
+                try? await api.removeObjects(bucket: "avatars", paths: [oldPath])
+            }
+            return nil
+        } catch let error as APIError {
+            return AuthService.errorKey(for: error)
+        } catch {
+            return "edit.photoFailed"
+        }
+    }
+
+    // MARK: - Moderation (ผู้ดูแล)
+
+    @Published private(set) var isAdmin: Bool = false
+
+    func refreshAdmin() async {
+        guard let data = try? await api.rpcData("is_admin", body: Data("{}".utf8)) else { return }
+        let text: String = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        isAdmin = text == "true"
+    }
+
+    /// คืน nil ถ้าโหลดไม่ได้
+    func moderationQueue() async -> [ModerationItem]? {
+        do {
+            let data: Data = try await api.rpcData("admin_report_queue", body: Data("{}".utf8))
+            return try FlexibleDate.makeDecoder().decode([ModerationItem].self, from: data)
+        } catch {
+            return nil
+        }
+    }
+
+    func resolveReport(_ reportID: String, action: String) async -> Bool {
+        do {
+            try await api.rpc("admin_resolve_report", body: JSONBody.make(["p_report": reportID, "p_action": action]))
+            return true
+        } catch let error as APIError {
+            toastKey = AuthService.errorKey(for: error)
+            return false
+        } catch {
+            toastKey = "error.generic"
+            return false
+        }
+    }
+
     // MARK: - Videos
 
     var forYouVideos: [Video] { forYouIDs.compactMap { videosByID[$0] } }
@@ -452,7 +517,7 @@ final class AppStore: ObservableObject {
     }
 
     /// อัปโหลดคลิป (ไฟล์ mp4 ที่บีบแล้ว) + รูปปก แล้วสร้างแถวใน videos
-    func postVideo(fileURL: URL, cover: Data?, caption: String, onStage: (PostStage) -> Void) async throws {
+    func postVideo(fileURL: URL, cover: Data?, caption: String, sound: SoundChoice? = nil, onStage: (PostStage) -> Void) async throws {
         guard !myID.isEmpty else { throw APIError.notSignedIn }
         let folder: String = myID.lowercased()
         let name: String = UUID().uuidString.lowercased()
@@ -476,9 +541,9 @@ final class AppStore: ObservableObject {
             "author_id": myID,
             "video_url": videoURL,
             "caption": String(caption.prefix(2200)),
-            "sound_title": "original sound",
-            "sound_artist": me.username,
-            "sound_hue": Double.random(in: 0.0..<1.0)
+            "sound_title": sound?.title ?? "original sound",
+            "sound_artist": sound?.artist ?? me.username,
+            "sound_hue": sound?.hue ?? Double.random(in: 0.0..<1.0)
         ]
         if let coverURL = coverURL {
             row["thumbnail_url"] = coverURL

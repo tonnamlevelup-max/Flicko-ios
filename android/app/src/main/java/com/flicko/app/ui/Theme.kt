@@ -1,5 +1,11 @@
 package com.flicko.app.ui
 
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -52,9 +58,9 @@ fun FlickoTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
-/** รูปโปรไฟล์แบบตัวอักษรย่อบนพื้นไล่สี (เฟส 1 ยังไม่มีรูปจริง) */
+/** รูปโปรไฟล์: รูปจริงถ้ามี ไม่งั้นเป็นตัวอักษรย่อบนพื้นไล่สี */
 @Composable
-fun Avatar(user: UserProfile?, size: Dp, modifier: Modifier = Modifier) {
+fun Avatar(user: UserProfile?, size: Dp, modifier: Modifier = Modifier, localImage: android.graphics.Bitmap? = null) {
     val hue = user?.avatarHue ?: 0.6f
     val second = (hue + 0.12f) % 1f
     val top = Color.hsv(hue * 360f, 0.62f, 0.95f)
@@ -73,6 +79,28 @@ fun Avatar(user: UserProfile?, size: Dp, modifier: Modifier = Modifier) {
             fontWeight = FontWeight.Bold,
             fontSize = (size.value * 0.42f).sp,
         )
+        val local = localImage
+        val url = user?.avatarUrl
+        if (local != null) {
+            Image(
+                bitmap = local.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (url != null && url.startsWith("http")) {
+            val bitmap by produceState(initialValue = ImageCache.cached(url), url) {
+                if (value == null) value = ImageCache.load(url)
+            }
+            bitmap?.let {
+                Image(
+                    bitmap = it.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
     }
 }
 

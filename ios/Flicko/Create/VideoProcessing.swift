@@ -86,17 +86,63 @@ enum VideoProcessing {
         return EditorSource(asset: asset, duration: duration.seconds)
     }
 
-    /// ตัดช่วง + บีบเป็น mp4 ขนาด 540x960 (ถ้ายังใหญ่เกินจะลดคุณภาพอีกรอบ)
-    static func exportForUpload(_ source: EditorSource, start: Double, end: Double) async throws -> URL {
+    /// ตัดช่วงที่เลือกเป็นวิดีโอใหม่ ถ้าเลือก "ใช้เสียงนี้" จะใช้เสียงจากคลิปต้นฉบับแทนเสียงไมค์
+    static func trimmed(_ source: EditorSource, start: Double, end: Double, sound: AVAsset?) async throws -> AVAsset {
+        let composition = AVMutableComposition()
         let range = CMTimeRange(
             start: CMTime(seconds: start, preferredTimescale: 600),
             end: CMTime(seconds: end, preferredTimescale: 600)
         )
+        guard let sourceVideo = try await source.asset.loadTracks(withMediaType: .video).first,
+              let videoTrack = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+            throw VideoProcessingError.noVideoTrack
+        }
+        try videoTrack.insertTimeRange(range, of: sourceVideo, at: .zero)
+        videoTrack.preferredTransform = try await sourceVideo.load(.preferredTransform)
+
+        let audioSource: AVAssetTrack?
+        let audioStart: CMTime
+        if let sound = sound {
+            audioSource = try await sound.loadTracks(withMediaType: .audio).first
+            audioStart = .zero
+        } else {
+            audioSource = try await source.asset.loadTracks(withMediaType: .audio).first
+            audioStart = range.start
+        }
+        if let audioSource = audioSource,
+           let audioTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+            let available: CMTimeRange = try await audioSource.load(.timeRange)
+            var cursor: CMTime = .zero
+            // เสียงสั้นกว่าคลิป: วนเสียงซ้ำจนครบความยาว
+            while CMTimeCompare(cursor, range.duration) < 0 {
+                let remaining: CMTime = CMTimeSubtract(range.duration, cursor)
+                let from: CMTime = CMTimeCompare(cursor, .zero) == 0 ? audioStart : available.start
+                let usable: CMTime = CMTimeSubtract(CMTimeRangeGetEnd(available), from)
+                guard usable.seconds > 0.05 else { break }
+                let piece: CMTime = CMTimeMinimum(usable, remaining)
+                try audioTrack.insertTimeRange(CMTimeRange(start: from, duration: piece), of: audioSource, at: cursor)
+                cursor = CMTimeAdd(cursor, piece)
+                if sound == nil { break }
+            }
+        }
+        return composition
+    }
+
+    /// ตัดช่วง + ใส่ฟิลเตอร์/ข้อความ/เสียง + บีบเป็น mp4 ขนาด 540x960 (ถ้ายังใหญ่เกินจะลดคุณภาพอีกรอบ)
+    static func exportForUpload(
+        _ source: EditorSource,
+        start: Double,
+        end: Double,
+        style: EditStyle = EditStyle(),
+        sound: AVAsset? = nil
+    ) async throws -> URL {
+        let asset: AVAsset = try await trimmed(source, start: start, end: end, sound: sound)
+        let videoComposition: AVVideoComposition? = await VideoEffects.composition(for: asset, style: style)
         let presets: [String] = [AVAssetExportPreset960x540, AVAssetExportPresetMediumQuality, AVAssetExportPresetLowQuality]
         for preset in presets {
             let output: URL = FileManager.default.temporaryDirectory
                 .appendingPathComponent("flicko-upload-\(UUID().uuidString).mp4")
-            try await export(source.asset, preset: preset, range: range, to: output)
+            try await export(asset, preset: preset, videoComposition: videoComposition, to: output)
             let size: Int = (try? FileManager.default.attributesOfItem(atPath: output.path)[.size] as? Int) ?? 0
             if size > 0 && size <= maxUploadBytes {
                 return output
@@ -106,13 +152,15 @@ enum VideoProcessing {
         throw VideoProcessingError.tooLarge
     }
 
-    private static func export(_ asset: AVAsset, preset: String, range: CMTimeRange, to url: URL) async throws {
+    private static func export(_ asset: AVAsset, preset: String, videoComposition: AVVideoComposition?, to url: URL) async throws {
         guard let session = AVAssetExportSession(asset: asset, presetName: preset) else {
             throw VideoProcessingError.exportFailed("Cannot create export session")
         }
         session.outputURL = url
         session.outputFileType = .mp4
-        session.timeRange = range
+        if let videoComposition = videoComposition {
+            session.videoComposition = videoComposition
+        }
         session.shouldOptimizeForNetworkUse = true
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             session.exportAsynchronously {

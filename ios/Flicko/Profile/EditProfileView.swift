@@ -1,4 +1,6 @@
+import PhotosUI
 import SwiftUI
+import UIKit
 
 struct EditProfileView: View {
     @EnvironmentObject private var store: AppStore
@@ -12,6 +14,9 @@ struct EditProfileView: View {
     @State private var loaded: Bool = false
     @State private var isSaving: Bool = false
     @State private var errorKey: String? = nil
+    @State private var photoItem: PhotosPickerItem?
+    @State private var pickedImage: UIImage?
+    @State private var removePhoto: Bool = false
 
     private static let bioLimit: Int = 80
     private static let allowedUsernameCharacters: Set<Character> = Set("abcdefghijklmnopqrstuvwxyz0123456789._")
@@ -86,24 +91,69 @@ struct EditProfileView: View {
     }
 
     private var avatarPicker: some View {
-        VStack(spacing: 8) {
-            Button {
-                avatarHue = (avatarHue + 0.13).truncatingRemainder(dividingBy: 1.0)
-            } label: {
-                AvatarView(user: previewUser, size: 88)
+        VStack(spacing: 10) {
+            PhotosPicker(selection: $photoItem, matching: .images) {
+                AvatarView(user: previewUser, size: 88, localImage: pickedImage)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "camera.fill")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(Color.white)
+                            .frame(width: 28, height: 28)
+                            .background(Circle().fill(Theme.brand))
+                    }
             }
             .buttonStyle(.plain)
-            Text(loc.t("edit.changeColor"))
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.textSecondary)
+            HStack(spacing: 16) {
+                PhotosPicker(selection: $photoItem, matching: .images) {
+                    Text(loc.t("edit.changePhoto"))
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                if hasPhoto {
+                    Button(loc.t("edit.removePhoto")) {
+                        pickedImage = nil
+                        photoItem = nil
+                        removePhoto = true
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.textSecondary)
+                } else {
+                    Button(loc.t("edit.changeColor")) {
+                        avatarHue = (avatarHue + 0.13).truncatingRemainder(dividingBy: 1.0)
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.textSecondary)
+                }
+            }
+            .buttonStyle(.plain)
         }
         .padding(.vertical, 4)
+        .onChange(of: photoItem) { _, item in
+            guard let item = item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self),
+                   let image = UIImage(data: data) {
+                    pickedImage = AvatarImageMaker.square(image)
+                    removePhoto = false
+                } else {
+                    errorKey = "edit.photoFailed"
+                }
+            }
+        }
+    }
+
+    private var hasPhoto: Bool {
+        if pickedImage != nil { return true }
+        if removePhoto { return false }
+        return store.me.avatarURL != nil
     }
 
     private var previewUser: UserProfile {
         var user: UserProfile = store.me
         user.displayName = displayName.isEmpty ? store.me.displayName : displayName
         user.avatarHue = avatarHue
+        if removePhoto {
+            user.avatarURL = nil
+        }
         return user
     }
 
@@ -136,12 +186,50 @@ struct EditProfileView: View {
                 bio: bio.trimmingCharacters(in: .whitespacesAndNewlines),
                 avatarHue: avatarHue
             )
+            var photoFailure: String? = nil
+            if failure == nil {
+                if let image = pickedImage {
+                    if let jpeg = AvatarImageMaker.jpeg(image) {
+                        photoFailure = await store.setAvatar(jpeg: jpeg)
+                    } else {
+                        photoFailure = "edit.photoFailed"
+                    }
+                } else if removePhoto && store.me.avatarURL != nil {
+                    photoFailure = await store.setAvatar(jpeg: nil)
+                }
+            }
             isSaving = false
-            if let failure = failure {
+            if let failure = failure ?? photoFailure {
                 errorKey = failure
             } else {
                 dismiss()
             }
         }
+    }
+}
+
+/// ทำรูปโปรไฟล์: ครอปตรงกลางเป็นสี่เหลี่ยมจัตุรัส 400x400 แล้วบีบเป็น JPEG (ไม่เกิน ~100 KB)
+enum AvatarImageMaker {
+    static let side: CGFloat = 400
+
+    static func square(_ image: UIImage) -> UIImage {
+        let width: CGFloat = image.size.width
+        let height: CGFloat = image.size.height
+        let shortest: CGFloat = min(width, height)
+        guard shortest > 0 else { return image }
+        let scale: CGFloat = side / shortest
+        let drawWidth: CGFloat = width * scale
+        let drawHeight: CGFloat = height * scale
+        let origin = CGPoint(x: (side - drawWidth) / 2, y: (side - drawHeight) / 2)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format)
+        return renderer.image { _ in
+            image.draw(in: CGRect(origin: origin, size: CGSize(width: drawWidth, height: drawHeight)))
+        }
+    }
+
+    static func jpeg(_ image: UIImage) -> Data? {
+        image.jpegData(compressionQuality: 0.8)
     }
 }

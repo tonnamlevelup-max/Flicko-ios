@@ -5,6 +5,8 @@ import UIKit
 
 /// หน้าสร้างคลิป: อัดด้วยกล้อง (กดค้าง = อัดระหว่างกด, แตะ = เริ่ม/หยุด) หรือเลือกจากคลังรูป
 struct CreateView: View {
+    var sound: SoundChoice? = nil
+
     @EnvironmentObject private var loc: Localizer
     @Environment(\.dismiss) private var dismiss
 
@@ -18,23 +20,43 @@ struct CreateView: View {
     @State private var confirmDiscard: Bool = false
     @State private var pressStartedAt: Date? = nil
     @State private var startedByThisPress: Bool = false
+    @State private var soundPlayer: AVPlayer? = nil
 
     var body: some View {
         ZStack {
             if let source = editorSource {
                 VideoEditorView(
                     source: source,
+                    sound: sound,
                     onBack: { editorSource = nil },
                     onPosted: { close(discard: true) }
                 )
                 .transition(.move(edge: .trailing))
             } else {
                 cameraScreen
+                    .overlay(alignment: .top) {
+                        if let sound = sound {
+                            soundBadge(sound)
+                        }
+                    }
             }
         }
         .background(Color.black.ignoresSafeArea())
-        .onAppear { recorder.start() }
+        .onAppear {
+            recorder.start()
+            prepareSound()
+        }
+        .onChange(of: recorder.isRecording) { _, recording in
+            syncSound(recording: recording)
+        }
+        .onChange(of: editorSource == nil) { _, inCamera in
+            if !inCamera {
+                soundPlayer?.pause()
+            }
+        }
         .onDisappear {
+            soundPlayer?.pause()
+            soundPlayer = nil
             recorder.stop()
             AudioSessionConfigurator.configure()
         }
@@ -393,5 +415,45 @@ struct CircleIconButton: View {
                 .background(Circle().fill(Color.black.opacity(0.35)))
         }
         .buttonStyle(.plain)
+    }
+}
+
+
+// MARK: - ใช้เสียงนี้: เล่นเสียงตามระหว่างอัด (ต่อจากความยาวที่อัดไปแล้ว)
+extension CreateView {
+    func soundBadge(_ sound: SoundChoice) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "music.note")
+                .font(.system(size: 13, weight: .bold))
+            Text(sound.displayTitle)
+                .font(.system(size: 13, weight: .semibold))
+                .lineLimit(1)
+        }
+        .foregroundStyle(Color.white)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Capsule().fill(Color.black.opacity(0.55)))
+        .padding(.top, 64)
+        .padding(.horizontal, 60)
+        .allowsHitTesting(false)
+    }
+
+    func prepareSound() {
+        guard let sound = sound, soundPlayer == nil else { return }
+        Task {
+            let local: URL = await VideoCache.shared.prefetch(sound.sourceURL) ?? sound.sourceURL
+            soundPlayer = AVPlayer(url: local)
+        }
+    }
+
+    func syncSound(recording: Bool) {
+        guard let audio = soundPlayer else { return }
+        if recording {
+            let offset: Double = recorder.recordedSeconds
+            audio.seek(to: CMTime(seconds: offset, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+            audio.play()
+        } else {
+            audio.pause()
+        }
     }
 }

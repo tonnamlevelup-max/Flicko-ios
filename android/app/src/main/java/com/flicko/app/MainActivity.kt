@@ -1,6 +1,7 @@
 package com.flicko.app
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -27,6 +28,10 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // ค่าเริ่มต้นเป็นภาษาอังกฤษ (ผู้ใช้เปลี่ยนเป็นไทยได้ในหน้าตั้งค่า)
         LanguageManager.ensureDefault()
+        // มือถือล็อกแนวตั้ง แท็บเล็ต (จอกว้าง 600dp ขึ้นไป) หมุนได้ตามผู้ใช้
+        if (resources.configuration.smallestScreenWidthDp >= 600) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        }
         if (savedInstanceState == null) {
             handleLink(intent)
             handleOpenInbox(intent)

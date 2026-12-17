@@ -110,6 +110,7 @@ struct Video: Identifiable, Codable, Equatable, Hashable {
     var authorUsername: String
     var authorDisplayName: String
     var authorAvatarHue: Double
+    var authorAvatarURL: String?
     var authorIsVerified: Bool
 
     enum CodingKeys: String, CodingKey {
@@ -132,6 +133,7 @@ struct Video: Identifiable, Codable, Equatable, Hashable {
         case authorUsername = "author_username"
         case authorDisplayName = "author_display_name"
         case authorAvatarHue = "author_avatar_hue"
+        case authorAvatarURL = "author_avatar_url"
         case authorIsVerified = "author_is_verified"
     }
 
@@ -157,6 +159,7 @@ struct Video: Identifiable, Codable, Equatable, Hashable {
         authorUsername = try c.decodeIfPresent(String.self, forKey: .authorUsername) ?? ""
         authorDisplayName = try c.decodeIfPresent(String.self, forKey: .authorDisplayName) ?? ""
         authorAvatarHue = try c.decodeIfPresent(Double.self, forKey: .authorAvatarHue) ?? 0.6
+        authorAvatarURL = try c.decodeIfPresent(String.self, forKey: .authorAvatarURL)
         authorIsVerified = try c.decodeIfPresent(Bool.self, forKey: .authorIsVerified) ?? false
     }
 
@@ -171,6 +174,7 @@ struct Video: Identifiable, Codable, Equatable, Hashable {
             username: authorUsername,
             displayName: authorDisplayName,
             avatarHue: authorAvatarHue,
+            avatarURL: authorAvatarURL,
             isVerified: authorIsVerified,
             followedByMe: followingAuthor
         )
@@ -200,6 +204,7 @@ struct Comment: Identifiable, Codable, Equatable, Hashable {
     var authorUsername: String
     var authorDisplayName: String
     var authorAvatarHue: Double
+    var authorAvatarURL: String?
 
     enum CodingKeys: String, CodingKey {
         case id, text
@@ -212,6 +217,7 @@ struct Comment: Identifiable, Codable, Equatable, Hashable {
         case authorUsername = "author_username"
         case authorDisplayName = "author_display_name"
         case authorAvatarHue = "author_avatar_hue"
+        case authorAvatarURL = "author_avatar_url"
     }
 
     init(from decoder: Decoder) throws {
@@ -227,10 +233,11 @@ struct Comment: Identifiable, Codable, Equatable, Hashable {
         authorUsername = try c.decodeIfPresent(String.self, forKey: .authorUsername) ?? ""
         authorDisplayName = try c.decodeIfPresent(String.self, forKey: .authorDisplayName) ?? ""
         authorAvatarHue = try c.decodeIfPresent(Double.self, forKey: .authorAvatarHue) ?? 0.6
+        authorAvatarURL = try c.decodeIfPresent(String.self, forKey: .authorAvatarURL)
     }
 
     var authorStub: UserProfile {
-        UserProfile(id: authorID, username: authorUsername, displayName: authorDisplayName, avatarHue: authorAvatarHue)
+        UserProfile(id: authorID, username: authorUsername, displayName: authorDisplayName, avatarHue: authorAvatarHue, avatarURL: authorAvatarURL)
     }
 }
 
@@ -254,6 +261,7 @@ struct AppNotification: Identifiable, Codable, Equatable, Hashable {
     var actorUsername: String
     var actorDisplayName: String
     var actorAvatarHue: Double
+    var actorAvatarURL: String?
     var videoThumbnailURL: String?
     var commentText: String?
     var followingActor: Bool
@@ -268,6 +276,7 @@ struct AppNotification: Identifiable, Codable, Equatable, Hashable {
         case actorUsername = "actor_username"
         case actorDisplayName = "actor_display_name"
         case actorAvatarHue = "actor_avatar_hue"
+        case actorAvatarURL = "actor_avatar_url"
         case videoThumbnailURL = "video_thumbnail_url"
         case commentText = "comment_text"
         case followingActor = "following_actor"
@@ -285,13 +294,14 @@ struct AppNotification: Identifiable, Codable, Equatable, Hashable {
         actorUsername = try c.decodeIfPresent(String.self, forKey: .actorUsername) ?? ""
         actorDisplayName = try c.decodeIfPresent(String.self, forKey: .actorDisplayName) ?? ""
         actorAvatarHue = try c.decodeIfPresent(Double.self, forKey: .actorAvatarHue) ?? 0.6
+        actorAvatarURL = try c.decodeIfPresent(String.self, forKey: .actorAvatarURL)
         videoThumbnailURL = try c.decodeIfPresent(String.self, forKey: .videoThumbnailURL)
         commentText = try c.decodeIfPresent(String.self, forKey: .commentText)
         followingActor = try c.decodeIfPresent(Bool.self, forKey: .followingActor) ?? false
     }
 
     var actorStub: UserProfile {
-        UserProfile(id: actorID, username: actorUsername, displayName: actorDisplayName, avatarHue: actorAvatarHue, followedByMe: followingActor)
+        UserProfile(id: actorID, username: actorUsername, displayName: actorDisplayName, avatarHue: actorAvatarHue, avatarURL: actorAvatarURL, followedByMe: followingActor)
     }
 }
 
@@ -303,6 +313,7 @@ struct Conversation: Identifiable, Codable, Equatable, Hashable {
     var otherUsername: String
     var otherDisplayName: String
     var otherAvatarHue: Double
+    var otherAvatarURL: String?
     var unreadCount: Int
 
     var id: String { otherID }
@@ -315,6 +326,7 @@ struct Conversation: Identifiable, Codable, Equatable, Hashable {
         case otherUsername = "other_username"
         case otherDisplayName = "other_display_name"
         case otherAvatarHue = "other_avatar_hue"
+        case otherAvatarURL = "other_avatar_url"
         case unreadCount = "unread_count"
     }
 
@@ -327,11 +339,12 @@ struct Conversation: Identifiable, Codable, Equatable, Hashable {
         otherUsername = try c.decodeIfPresent(String.self, forKey: .otherUsername) ?? ""
         otherDisplayName = try c.decodeIfPresent(String.self, forKey: .otherDisplayName) ?? ""
         otherAvatarHue = try c.decodeIfPresent(Double.self, forKey: .otherAvatarHue) ?? 0.6
+        otherAvatarURL = try c.decodeIfPresent(String.self, forKey: .otherAvatarURL)
         unreadCount = try c.decodeIfPresent(Int.self, forKey: .unreadCount) ?? 0
     }
 
     var otherStub: UserProfile {
-        UserProfile(id: otherID, username: otherUsername, displayName: otherDisplayName, avatarHue: otherAvatarHue)
+        UserProfile(id: otherID, username: otherUsername, displayName: otherDisplayName, avatarHue: otherAvatarHue, avatarURL: otherAvatarURL)
     }
 }
 

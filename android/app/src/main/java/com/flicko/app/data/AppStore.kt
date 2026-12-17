@@ -61,10 +61,14 @@ class AppStore(application: Application) : AndroidViewModel(application) {
         this.api = api
         myId = me.id
         users[me.id] = me
-        viewModelScope.launch { refreshAll() }
+        viewModelScope.launch {
+            refreshAll()
+            refreshAdmin()
+        }
     }
 
     fun reset() {
+        isAdmin = false
         myId = ""
         users.clear()
         videosById.clear()
@@ -277,6 +281,70 @@ class AppStore(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** อัปโหลดรูปโปรไฟล์ (JPEG) หรือ null = ลบรูป คืน null ถ้าสำเร็จ */
+    @StringRes
+    suspend fun setAvatar(jpeg: ByteArray?): Int? {
+        val client = api ?: return R.string.error_generic
+        val oldUrl = me.avatarUrl
+        return try {
+            var newUrl: String? = null
+            if (jpeg != null) {
+                val path = "${myId.lowercase()}/avatar-${System.currentTimeMillis() / 1000}.jpg"
+                client.upload("avatars", path, jpeg, "image/jpeg")
+                newUrl = client.publicUrl("avatars", path)
+            }
+            client.rpc("set_my_avatar", JSONObject().put("p_url", newUrl ?: JSONObject.NULL))
+            users[myId] = me.copy(avatarUrl = newUrl)
+            if (oldUrl != null) {
+                SupabaseApi.storagePath(oldUrl, "avatars")?.let { client.removeObjects("avatars", listOf(it)) }
+            }
+            null
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            AuthService.errorResFor(e)
+        }
+    }
+
+    // ---------- Moderation (ผู้ดูแล) ----------
+
+    var isAdmin: Boolean by mutableStateOf(false)
+        private set
+
+    suspend fun refreshAdmin() {
+        val client = api ?: return
+        val text = try {
+            client.rpcText("is_admin")
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            return
+        }
+        isAdmin = text.trim() == "true"
+    }
+
+    /** คืน null ถ้าโหลดไม่ได้ */
+    suspend fun moderationQueue(): List<ModerationItem>? {
+        val client = api ?: return null
+        return try {
+            val array = org.json.JSONArray(client.rpcText("admin_report_queue"))
+            (0 until array.length()).mapNotNull { runCatching { ModerationItem.fromJson(array.getJSONObject(it)) }.getOrNull() }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            null
+        }
+    }
+
+    suspend fun resolveReport(reportId: String, action: String): Boolean {
+        val client = api ?: return false
+        return try {
+            client.rpc("admin_resolve_report", JSONObject().put("p_report", reportId).put("p_action", action))
+            true
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            toastRes = AuthService.errorResFor(e)
+            false
+        }
+    }
+
     // ---------- Videos ----------
 
     val forYouVideos: List<Video> get() = forYouIds.mapNotNull { videosById[it] }
@@ -436,7 +504,13 @@ class AppStore(application: Application) : AndroidViewModel(application) {
     enum class PostStage { UploadingVideo, UploadingCover, Publishing }
 
     /** อัปโหลดคลิป (mp4 ที่บีบแล้ว) + รูปปก แล้วสร้างแถวใน videos */
-    suspend fun postVideo(file: java.io.File, cover: ByteArray?, caption: String, onStage: (PostStage) -> Unit) {
+    suspend fun postVideo(
+        file: java.io.File,
+        cover: ByteArray?,
+        caption: String,
+        sound: com.flicko.app.create.SoundChoice? = null,
+        onStage: (PostStage) -> Unit,
+    ) {
         val client = requireApi()
         if (myId.isEmpty()) throw ApiException.NotSignedIn()
         val folder = myId.lowercase()
@@ -460,9 +534,9 @@ class AppStore(application: Application) : AndroidViewModel(application) {
             put("author_id", myId)
             put("video_url", videoUrl)
             put("caption", caption.take(2200))
-            put("sound_title", "original sound")
-            put("sound_artist", me.username)
-            put("sound_hue", Math.random())
+            put("sound_title", sound?.title ?: "original sound")
+            put("sound_artist", sound?.artist ?: me.username)
+            put("sound_hue", sound?.hue?.toDouble() ?: Math.random())
             coverUrl?.let { put("thumbnail_url", it) }
         }
         try {

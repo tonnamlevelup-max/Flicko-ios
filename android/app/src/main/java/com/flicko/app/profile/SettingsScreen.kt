@@ -73,7 +73,7 @@ object LanguageManager {
 }
 
 @Composable
-fun SettingsScreen(onClose: () -> Unit) {
+fun SettingsScreen(onClose: () -> Unit, onModeration: () -> Unit = {}) {
     val selected = LanguageManager.current()
     val auth = LocalAuth.current
     val store = LocalAppStore.current
@@ -146,6 +146,19 @@ fun SettingsScreen(onClose: () -> Unit) {
                 .padding(horizontal = 20.dp, vertical = 14.dp),
         )
         HorizontalDivider(color = FlickoColors.Divider, modifier = Modifier.padding(top = 8.dp))
+        if (store.isAdmin) {
+            SectionHeader(stringResource(R.string.mod_section))
+            Text(
+                text = stringResource(R.string.mod_title),
+                color = Color.White,
+                fontSize = 16.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onModeration)
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+            )
+            HorizontalDivider(color = FlickoColors.Divider, modifier = Modifier.padding(top = 8.dp))
+        }
         SectionHeader(stringResource(R.string.settings_notifications))
         var backgroundOn by remember { mutableStateOf(BackgroundCheck.isEnabled(context)) }
         Row(

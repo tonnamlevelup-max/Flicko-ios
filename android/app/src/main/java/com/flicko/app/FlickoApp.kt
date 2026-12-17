@@ -71,6 +71,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import com.flicko.app.data.BackgroundCheck
 import com.flicko.app.data.AppStore
+import com.flicko.app.create.SoundChoice
+import com.flicko.app.safety.ModerationScreen
 import com.flicko.app.discover.FeedLink
 import com.flicko.app.discover.LocalFeedNav
 import com.flicko.app.discover.SoundScreen
@@ -105,6 +107,8 @@ sealed interface Route {
     data object Create : Route
     data class Chat(val otherId: String) : Route
     data object NewMessage : Route
+    data object Moderation : Route
+    data class CreateWithSound(val sound: SoundChoice) : Route
     data class Tag(val tag: String) : Route
     data class Sound(val link: FeedLink.Sound) : Route
 }
@@ -294,7 +298,13 @@ private fun RouteScreen(
             onMessage = { push(Route.Chat(route.userId)) },
         )
         is Route.Tag -> TagScreen(tag = route.tag, onBack = onBack, onOpenFeed = openFeed)
-        is Route.Sound -> SoundScreen(link = route.link, onBack = onBack, onOpenFeed = openFeed)
+        is Route.Sound -> SoundScreen(
+            link = route.link,
+            onBack = onBack,
+            onOpenFeed = openFeed,
+            onUseSound = { push(Route.CreateWithSound(it)) },
+        )
+        is Route.CreateWithSound -> CreateScreen(onClose = onBack, sound = route.sound)
         is Route.Chat -> ChatScreen(
             otherId = route.otherId,
             onBack = onBack,
@@ -309,7 +319,8 @@ private fun RouteScreen(
         )
         is Route.Feed -> FeedRouteScreen(route = route, isResumed = isResumed, onBack = onBack)
         Route.EditProfile -> EditProfileScreen(onClose = onBack)
-        Route.Settings -> SettingsScreen(onClose = onBack)
+        Route.Settings -> SettingsScreen(onClose = onBack, onModeration = { push(Route.Moderation) })
+        Route.Moderation -> ModerationScreen(onBack = onBack)
         Route.Create -> CreateScreen(onClose = onBack)
     }
 }

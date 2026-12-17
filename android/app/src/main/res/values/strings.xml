@@ -68,7 +68,7 @@
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
     <string name="settings_phase">Build</string>
-    <string name="settings_phaseValue">Phase 5 · polish</string>
+    <string name="settings_phaseValue">Phase 6 · creator tools</string>
     <string name="auth_signIn">Sign in</string>
     <string name="auth_signUp">Sign up</string>
     <string name="auth_signInTitle">Welcome back! Sign in to keep watching.</string>
@@ -201,4 +201,38 @@
     <string name="tag_views" formatted="true">%1$s views</string>
     <string name="tag_empty">No videos here yet.</string>
     <string name="sound_title">Sound</string>
+    <string name="edit_changePhoto">Change photo</string>
+    <string name="edit_removePhoto">Remove photo</string>
+    <string name="edit_photoFailed">Couldn\'t use this photo. Try another one.</string>
+    <string name="mod_section">Admin</string>
+    <string name="mod_title">Moderation</string>
+    <string name="mod_empty">No open reports. All clear!</string>
+    <string name="mod_target" formatted="true">Account: @%1$s</string>
+    <string name="mod_reportedBy" formatted="true">Reported by @%1$s</string>
+    <string name="mod_reportCount" formatted="true">%1$s people reported</string>
+    <string name="mod_hidden">Hidden</string>
+    <string name="mod_banned">Banned</string>
+    <string name="mod_dismiss">Dismiss</string>
+    <string name="mod_hide">Hide video</string>
+    <string name="mod_restore">Restore video</string>
+    <string name="mod_deleteComment">Delete comment</string>
+    <string name="mod_ban">Ban account</string>
+    <string name="mod_unban">Unban</string>
+    <string name="mod_banConfirm">Ban this account? They won\'t be able to post, comment or message, and all their videos will be hidden.</string>
+    <string name="mod_done">Done</string>
+    <string name="filter_none">Normal</string>
+    <string name="filter_vivid">Vivid</string>
+    <string name="filter_warm">Warm</string>
+    <string name="filter_cool">Cool</string>
+    <string name="filter_fade">Fade</string>
+    <string name="filter_chrome">Chrome</string>
+    <string name="filter_mono">Mono</string>
+    <string name="filter_noir">Noir</string>
+    <string name="editor_filters">Filters</string>
+    <string name="editor_text">Text on video</string>
+    <string name="editor_textPlaceholder">Add text (optional)</string>
+    <string name="editor_textPos_top">Top</string>
+    <string name="editor_textPos_center">Middle</string>
+    <string name="editor_textPos_bottom">Bottom</string>
+    <string name="sound_use">Use this sound</string>
 </resources>

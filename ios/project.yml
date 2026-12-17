@@ -11,8 +11,8 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     # ---- เลขเวอร์ชันของแอป (เปลี่ยนทุกครั้งที่ส่งงาน) ----
-    MARKETING_VERSION: "0.5.0"
-    CURRENT_PROJECT_VERSION: "5"
+    MARKETING_VERSION: "0.6.0"
+    CURRENT_PROJECT_VERSION: "6"
 
 targets:
   Flicko:
@@ -26,7 +26,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.flicko.app
         PRODUCT_NAME: Flicko
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_FILE: Flicko/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -50,6 +50,11 @@ targets:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         UIRequiredDeviceCapabilities: [arm64]
         UIStatusBarStyle: UIStatusBarStyleLightContent
         NSCameraUsageDescription: Flicko uses the camera to record your videos.

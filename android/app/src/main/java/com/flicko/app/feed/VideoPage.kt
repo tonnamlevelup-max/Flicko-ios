@@ -1,5 +1,8 @@
 package com.flicko.app.feed
 
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.withLink
 import com.flicko.app.data.AppStore
@@ -103,9 +106,40 @@ private val TextShadow = Shadow(color = Color.Black.copy(alpha = 0.45f), offset 
 
 private data class HeartBurst(val id: Long, val position: Offset, val angle: Float)
 
-/** หนึ่งคลิปในฟีด: วิดีโอ + แตะหยุด + แตะสองครั้งกดหัวใจ + ปุ่มด้านขวา + ข้อมูลด้านล่าง */
+/**
+ * หนึ่งคลิปในฟีด: วิดีโอ + แตะหยุด + แตะสองครั้งกดหัวใจ + ปุ่มด้านขวา + ข้อมูลด้านล่าง
+ * จอกว้าง (แท็บเล็ต / แนวนอน) แสดงเป็นคอลัมน์แนวตั้งตรงกลาง ไม่ครอปจนเหลือแต่กลางภาพ
+ */
 @Composable
 fun VideoPage(
+    video: Video,
+    player: ExoPlayer?,
+    isPaused: Boolean,
+    isPlaying: Boolean,
+    bottomInset: Dp,
+    onTogglePause: () -> Unit,
+    onOpenProfile: ((String) -> Unit)?,
+) {
+    BoxWithConstraints(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
+        val columnWidth = minOf(maxWidth, maxHeight * 9f / 16f + 96.dp)
+        Box(
+            modifier = Modifier
+                .width(columnWidth)
+                .fillMaxHeight()
+                .clipToBounds(),
+        ) {
+            VideoPageContent(video, player, isPaused, isPlaying, bottomInset, onTogglePause, onOpenProfile)
+        }
+    }
+}
+
+@Composable
+private fun VideoPageContent(
     video: Video,
     player: ExoPlayer?,
     isPaused: Boolean,

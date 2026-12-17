@@ -100,6 +100,12 @@ final class CameraRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecor
         session.beginConfiguration()
         defer { session.commitConfiguration() }
 
+        // ตั้งเสียงเอง: อัดไมค์ได้พร้อมกับเล่นเสียงที่เลือก ("ใช้เสียงนี้") ออกลำโพง
+        session.automaticallyConfiguresApplicationAudioSession = false
+        let audioSession = AVAudioSession.sharedInstance()
+        try? audioSession.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+        try? audioSession.setActive(true)
+
         if session.canSetSessionPreset(.hd1280x720) {
             session.sessionPreset = .hd1280x720
         }
@@ -272,5 +278,24 @@ final class PreviewUIView: UIView {
     var previewLayer: AVCaptureVideoPreviewLayer {
         // layerClass กำหนดเป็น AVCaptureVideoPreviewLayer ไว้แล้ว
         layer as! AVCaptureVideoPreviewLayer
+    }
+
+    /// iPad หมุนจอได้: หมุนภาพพรีวิวตามทิศของหน้าจอ (คลิปที่อัดยังเป็นแนวตั้งเสมอ)
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let connection = previewLayer.connection else { return }
+        let angle: CGFloat = PreviewUIView.angle(for: window?.windowScene?.interfaceOrientation ?? .portrait)
+        if connection.isVideoRotationAngleSupported(angle), connection.videoRotationAngle != angle {
+            connection.videoRotationAngle = angle
+        }
+    }
+
+    private static func angle(for orientation: UIInterfaceOrientation) -> CGFloat {
+        switch orientation {
+        case .landscapeLeft: return 180
+        case .landscapeRight: return 0
+        case .portraitUpsideDown: return 270
+        default: return 90
+        }
     }
 }

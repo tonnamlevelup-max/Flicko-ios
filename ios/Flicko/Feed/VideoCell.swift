@@ -20,16 +20,12 @@ struct VideoCell: View {
     @State private var showOptions: Bool = false
 
     var body: some View {
-        ZStack {
-            VideoSurface(thumbnailName: video.thumbnailName, player: player)
-            tapLayer
-            ShadeOverlay()
-            if isPaused {
-                PausedIndicator()
-            }
-            HeartBurstLayer(bursts: bursts)
-            overlayControls
+        GeometryReader { geo in
+            content
+                .frame(width: VideoCell.columnWidth(for: geo.size))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .background(Color.black)
         .clipped()
         .sheet(isPresented: $showComments) {
             CommentsSheet(videoID: video.id)
@@ -46,6 +42,26 @@ struct VideoCell: View {
                 .presentationBackground(Theme.surface)
                 .flickoEnvironment(store: store, localizer: loc)
         }
+    }
+
+    /// จอกว้าง (iPad / แนวนอน): แสดงคลิปเป็นคอลัมน์แนวตั้งตรงกลาง ไม่ครอปจนเหลือแต่กลางภาพ
+    static func columnWidth(for size: CGSize) -> CGFloat {
+        let portraitWidth: CGFloat = size.height * 9.0 / 16.0 + 96.0
+        return min(size.width, portraitWidth)
+    }
+
+    private var content: some View {
+        ZStack {
+            VideoSurface(thumbnailName: video.thumbnailName, player: player)
+            tapLayer
+            ShadeOverlay()
+            if isPaused {
+                PausedIndicator()
+            }
+            HeartBurstLayer(bursts: bursts)
+            overlayControls
+        }
+        .clipped()
     }
 
     private var tapLayer: some View {

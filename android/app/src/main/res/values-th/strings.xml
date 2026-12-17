@@ -67,7 +67,7 @@
     <string name="settings_about">เกี่ยวกับ</string>
     <string name="settings_version">เวอร์ชัน</string>
     <string name="settings_phase">รุ่นทดสอบ</string>
-    <string name="settings_phaseValue">เฟส 5 · เก็บงาน</string>
+    <string name="settings_phaseValue">เฟส 6 · เครื่องมือครีเอเตอร์</string>
     <string name="auth_signIn">เข้าสู่ระบบ</string>
     <string name="auth_signUp">สมัครสมาชิก</string>
     <string name="auth_signInTitle">ยินดีต้อนรับกลับ! เข้าสู่ระบบเพื่อดูต่อ</string>
@@ -200,4 +200,38 @@
     <string name="tag_views" formatted="true">ยอดดู %1$s ครั้ง</string>
     <string name="tag_empty">ยังไม่มีคลิปที่นี่</string>
     <string name="sound_title">เสียง</string>
+    <string name="edit_changePhoto">เปลี่ยนรูป</string>
+    <string name="edit_removePhoto">ลบรูป</string>
+    <string name="edit_photoFailed">ใช้รูปนี้ไม่ได้ ลองเลือกรูปอื่น</string>
+    <string name="mod_section">ผู้ดูแล</string>
+    <string name="mod_title">ตรวจรายงาน</string>
+    <string name="mod_empty">ไม่มีรายงานค้าง เรียบร้อยดี</string>
+    <string name="mod_target" formatted="true">บัญชี: @%1$s</string>
+    <string name="mod_reportedBy" formatted="true">รายงานโดย @%1$s</string>
+    <string name="mod_reportCount" formatted="true">มีคนรายงาน %1$s คน</string>
+    <string name="mod_hidden">ซ่อนอยู่</string>
+    <string name="mod_banned">ถูกแบน</string>
+    <string name="mod_dismiss">ปล่อยผ่าน</string>
+    <string name="mod_hide">ซ่อนคลิป</string>
+    <string name="mod_restore">คืนคลิป</string>
+    <string name="mod_deleteComment">ลบคอมเมนต์</string>
+    <string name="mod_ban">แบนบัญชี</string>
+    <string name="mod_unban">ยกเลิกแบน</string>
+    <string name="mod_banConfirm">แบนบัญชีนี้ไหม? จะโพสต์ คอมเมนต์ และส่งข้อความไม่ได้ และคลิปทั้งหมดจะถูกซ่อน</string>
+    <string name="mod_done">เรียบร้อย</string>
+    <string name="filter_none">ปกติ</string>
+    <string name="filter_vivid">สดใส</string>
+    <string name="filter_warm">โทนอุ่น</string>
+    <string name="filter_cool">โทนเย็น</string>
+    <string name="filter_fade">ซีด</string>
+    <string name="filter_chrome">โครม</string>
+    <string name="filter_mono">ขาวดำ</string>
+    <string name="filter_noir">ฟิล์มดำ</string>
+    <string name="editor_filters">ฟิลเตอร์</string>
+    <string name="editor_text">ข้อความบนคลิป</string>
+    <string name="editor_textPlaceholder">พิมพ์ข้อความ (ไม่บังคับ)</string>
+    <string name="editor_textPos_top">บน</string>
+    <string name="editor_textPos_center">กลาง</string>
+    <string name="editor_textPos_bottom">ล่าง</string>
+    <string name="sound_use">ใช้เสียงนี้</string>
 </resources>

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// สีและสไตล์ของแบรนด์ Flicko (ของเราเอง ไม่ใช้สีของแอปอื่น)
 enum Theme {
@@ -36,14 +37,38 @@ struct AvatarView: View {
     let user: UserProfile?
     var size: CGFloat = 48
 
+    /// รูปที่เพิ่งเลือก (ยังไม่อัปโหลด) ใช้แสดงตัวอย่างในหน้าแก้ไขโปรไฟล์
+    var localImage: UIImage? = nil
+
     var body: some View {
         ZStack {
             Circle().fill(gradient)
             Text(initial)
                 .font(.system(size: size * 0.42, weight: .bold, design: .rounded))
                 .foregroundStyle(Color.white)
+            photo
         }
         .frame(width: size, height: size)
+        .clipShape(Circle())
+    }
+
+    @ViewBuilder
+    private var photo: some View {
+        if let image = localImage {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+        } else if let text = user?.avatarURL, text.hasPrefix("http"), let url = URL(string: text) {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image {
+                    image
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Color.clear
+                }
+            }
+        }
     }
 
     private var hue: Double {

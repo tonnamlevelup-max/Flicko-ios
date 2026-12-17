@@ -1,5 +1,7 @@
 package com.flicko.app.create
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.horizontalScroll
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -93,7 +95,7 @@ data class EditorInput(val uri: Uri, val durationMs: Long, val tempFile: File?)
 
 /** หน้าสร้างคลิป: อัดด้วยกล้อง (กดค้าง = อัดระหว่างกด, แตะ = เริ่ม/หยุด) หรือเลือกจากคลังรูป */
 @Composable
-fun CreateScreen(onClose: () -> Unit) {
+fun CreateScreen(onClose: () -> Unit, sound: SoundChoice? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val controller = remember { CameraController(context) }
@@ -140,10 +142,40 @@ fun CreateScreen(onClose: () -> Unit) {
         onDispose { controller.unbind() }
     }
 
+    // ใช้เสียงนี้: โหลดคลิปต้นฉบับ แล้วเล่นเสียงตามระหว่างอัด (ต่อจากความยาวที่อัดไปแล้ว)
+    var soundFile by remember { mutableStateOf<java.io.File?>(null) }
+    LaunchedEffect(sound) {
+        if (sound != null) soundFile = VideoEffects.downloadSound(context, sound.sourceUrl)
+    }
+    val soundPlayer = remember(soundFile) {
+        soundFile?.let { file ->
+            ExoPlayer.Builder(context).build().apply {
+                setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+                repeatMode = Player.REPEAT_MODE_ALL
+                prepare()
+            }
+        }
+    }
+    DisposableEffect(soundPlayer) {
+        onDispose { soundPlayer?.release() }
+    }
+    LaunchedEffect(controller.isRecording, soundPlayer) {
+        val audio = soundPlayer ?: return@LaunchedEffect
+        if (controller.isRecording) {
+            val length = audio.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+            audio.seekTo(controller.recordedMs % length)
+            audio.play()
+        } else {
+            audio.pause()
+        }
+    }
+
     val currentEditor = editor
     if (currentEditor != null) {
         EditorScreen(
             input = currentEditor,
+            sound = sound,
+            soundFile = soundFile,
             onBack = {
                 currentEditor.tempFile?.delete()
                 editor = null
@@ -168,6 +200,22 @@ fun CreateScreen(onClose: () -> Unit) {
             CameraMessage(
                 messageRes = if (!cameraGranted) R.string.create_cameraDenied else R.string.create_cameraUnavailable,
                 showSettings = !cameraGranted,
+            )
+        }
+        if (sound != null) {
+            Text(
+                text = "♪ " + sound.displayTitle,
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 56.dp, start = 60.dp, end = 60.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
             )
         }
         CameraOverlay(
@@ -466,8 +514,15 @@ private fun SegmentProgress(segments: List<Long>, currentMs: Long, maxMs: Long) 
 
 // ---------- Editor: ตัดช่วง + แคปชัน + โพสต์ ----------
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-private fun EditorScreen(input: EditorInput, onBack: () -> Unit, onPosted: () -> Unit) {
+private fun EditorScreen(
+    input: EditorInput,
+    sound: SoundChoice?,
+    soundFile: java.io.File?,
+    onBack: () -> Unit,
+    onPosted: () -> Unit,
+) {
     val context = LocalContext.current
     val store = LocalAppStore.current
     val scope = rememberCoroutineScope()
@@ -477,6 +532,9 @@ private fun EditorScreen(input: EditorInput, onBack: () -> Unit, onPosted: () ->
     var caption by remember { mutableStateOf("") }
     var stageRes by remember { mutableStateOf<Int?>(null) }
     var errorRes by remember { mutableStateOf<Int?>(null) }
+    var style by remember { mutableStateOf(EditStyle()) }
+    var outputWidth by remember { mutableIntStateOf(540) }
+    LaunchedEffect(input.uri) { outputWidth = VideoEffects.outputWidth(context, input.uri) }
 
     val player = remember {
         ExoPlayer.Builder(context).build().apply {
@@ -489,6 +547,26 @@ private fun EditorScreen(input: EditorInput, onBack: () -> Unit, onPosted: () ->
     DisposableEffect(player) {
         onDispose { player.release() }
     }
+    // พรีวิวเสียงที่เลือก (ปิดเสียงคลิปเดิม)
+    val soundPlayer = remember(soundFile) {
+        soundFile?.let { file ->
+            ExoPlayer.Builder(context).build().apply {
+                setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+                repeatMode = Player.REPEAT_MODE_ALL
+                prepare()
+                playWhenReady = true
+            }
+        }
+    }
+    DisposableEffect(soundPlayer) {
+        player.volume = if (soundPlayer != null) 0f else 1f
+        onDispose { soundPlayer?.release() }
+    }
+    // พรีวิวฟิลเตอร์/ข้อความแบบสด (รอพิมพ์หยุดก่อนนิดหนึ่ง)
+    LaunchedEffect(style, outputWidth) {
+        delay(250)
+        runCatching { player.setVideoEffects(VideoEffects.effects(style, outputWidth)) }
+    }
     // เล่นวนเฉพาะช่วงที่เลือก
     LaunchedEffect(player) {
         while (true) {
@@ -496,6 +574,7 @@ private fun EditorScreen(input: EditorInput, onBack: () -> Unit, onPosted: () ->
             val position = player.currentPosition
             if (position >= endMs || position < startMs - 250) {
                 player.seekTo(startMs.toLong())
+                soundPlayer?.seekTo(0)
             }
         }
     }
@@ -503,15 +582,22 @@ private fun EditorScreen(input: EditorInput, onBack: () -> Unit, onPosted: () ->
     fun post() {
         errorRes = null
         player.pause()
+        soundPlayer?.pause()
+        if (sound != null && soundFile == null) {
+            errorRes = R.string.create_prepareFailed
+            return
+        }
         stageRes = R.string.editor_stage_compressing
+        val chosenStyle = style
+        val width = outputWidth
         val start = startMs.toLong()
         val end = endMs.toLong()
         val text = caption.trim()
         scope.launch {
             try {
-                val file = VideoProcessing.exportForUpload(context, input.uri, start, end)
+                val file = VideoProcessing.exportForUpload(context, input.uri, start, end, chosenStyle, width, soundFile)
                 val cover = VideoProcessing.coverJpeg(file)
-                store.postVideo(file, cover, text) { stage ->
+                store.postVideo(file, cover, text, sound) { stage ->
                     stageRes = when (stage) {
                         AppStore.PostStage.UploadingVideo -> R.string.editor_stage_uploading
                         AppStore.PostStage.UploadingCover -> R.string.editor_stage_cover
@@ -607,6 +693,71 @@ private fun EditorScreen(input: EditorInput, onBack: () -> Unit, onPosted: () ->
             }
             if (input.durationMs > CameraController.MAX_MS) {
                 Text(stringResource(R.string.editor_maxHint), color = FlickoColors.TextTertiary, fontSize = 12.sp)
+            }
+            if (sound != null) {
+                Text(
+                    "♪ " + sound.displayTitle,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(FlickoColors.SurfaceRaised)
+                        .padding(12.dp),
+                )
+            }
+            Text(stringResource(R.string.editor_filters), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            ) {
+                VideoFilter.entries.forEach { filter ->
+                    Text(
+                        stringResource(filter.titleRes),
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (style.filter == filter) FlickoColors.Brand else FlickoColors.SurfaceRaised)
+                            .clickable { style = style.copy(filter = filter) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
+            }
+            Text(stringResource(R.string.editor_text), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            OutlinedTextField(
+                value = style.text,
+                onValueChange = { style = style.copy(text = it.take(EditStyle.TEXT_LIMIT)) },
+                placeholder = { Text(stringResource(R.string.editor_textPlaceholder)) },
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = FlickoColors.Brand,
+                    unfocusedBorderColor = FlickoColors.Divider,
+                    cursorColor = FlickoColors.Brand,
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (style.trimmedText.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextPosition.entries.forEach { position ->
+                        Text(
+                            stringResource(position.titleRes),
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (style.textPosition == position) FlickoColors.Brand else FlickoColors.SurfaceRaised)
+                                .clickable { style = style.copy(textPosition = position) }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                        )
+                    }
+                }
             }
             Text(stringResource(R.string.editor_caption), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             OutlinedTextField(

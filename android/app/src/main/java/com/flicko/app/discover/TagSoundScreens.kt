@@ -39,6 +39,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.flicko.app.R
+import com.flicko.app.create.SoundChoice
+import androidx.compose.foundation.clickable
 import com.flicko.app.data.LocalAppStore
 import com.flicko.app.data.Video
 import com.flicko.app.ui.CountFormatter
@@ -80,11 +82,24 @@ fun TagScreen(tag: String, onBack: () -> Unit, onOpenFeed: (List<Video>, Int) ->
 }
 
 @Composable
-fun SoundScreen(link: FeedLink.Sound, onBack: () -> Unit, onOpenFeed: (List<Video>, Int) -> Unit) {
+fun SoundScreen(
+    link: FeedLink.Sound,
+    onBack: () -> Unit,
+    onOpenFeed: (List<Video>, Int) -> Unit,
+    onUseSound: (SoundChoice) -> Unit,
+) {
     val store = LocalAppStore.current
     var videos by remember { mutableStateOf<List<Video>?>(null) }
     LaunchedEffect(link) { videos = store.videosWithSound(link.title, link.artist) }
+    // คลิปที่เก่าที่สุดของเสียงนี้ = ต้นฉบับ (ใช้เป็นแหล่งเสียง)
+    val sourceUrl = videos.orEmpty()
+        .filter { it.videoUrl.startsWith("http") }
+        .minByOrNull { it.createdAtMillis }
+        ?.videoUrl
     CollectionScreen(
+        action = sourceUrl?.let { url ->
+            stringResource(R.string.sound_use) to { onUseSound(SoundChoice(link.title, link.artist, link.hue, url)) }
+        },
         title = stringResource(R.string.sound_title),
         heading = link.title,
         subtitle = link.artist.ifEmpty { null },
@@ -99,6 +114,7 @@ fun SoundScreen(link: FeedLink.Sound, onBack: () -> Unit, onOpenFeed: (List<Vide
 
 @Composable
 private fun CollectionScreen(
+    action: Pair<String, () -> Unit>? = null,
     title: String,
     heading: String,
     subtitle: String?,
@@ -116,7 +132,7 @@ private fun CollectionScreen(
     ) {
         SimpleTopBar(title = title, onBack = onBack, backDescription = stringResource(R.string.common_back))
         LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
+            columns = GridCells.Adaptive(110.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
             contentPadding = PaddingValues(bottom = 24.dp),
@@ -151,6 +167,20 @@ private fun CollectionScreen(
                             Text(subtitle, color = FlickoColors.TextSecondary, fontSize = 15.sp)
                         }
                         Text(countLine, color = FlickoColors.TextSecondary, fontSize = 14.sp)
+                        if (action != null) {
+                            Text(
+                                "♪ " + action.first,
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .padding(top = 8.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(FlickoColors.Brand)
+                                    .clickable(onClick = action.second)
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                            )
+                        }
                     }
                 }
             }

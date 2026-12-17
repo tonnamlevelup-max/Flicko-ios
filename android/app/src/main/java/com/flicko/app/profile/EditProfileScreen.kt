@@ -34,6 +34,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.flicko.app.R
+import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.platform.LocalContext
 import com.flicko.app.data.LocalAppStore
 import com.flicko.app.ui.Avatar
 import com.flicko.app.ui.FlickoColors
@@ -52,6 +58,24 @@ fun EditProfileScreen(onClose: () -> Unit) {
     var hue by rememberSaveable { mutableStateOf(me.avatarHue) }
     var isSaving by remember { mutableStateOf(false) }
     var errorRes by remember { mutableStateOf<Int?>(null) }
+    val context = LocalContext.current
+    var pickedPhoto by remember { mutableStateOf<Bitmap?>(null) }
+    var removePhoto by remember { mutableStateOf(false) }
+    val hasPhoto = pickedPhoto != null || (!removePhoto && me.avatarUrl != null)
+    val photoScope = rememberCoroutineScope()
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            photoScope.launch {
+                val bitmap = AvatarImageMaker.load(context, uri)
+                if (bitmap != null) {
+                    pickedPhoto = bitmap
+                    removePhoto = false
+                } else {
+                    errorRes = R.string.edit_photoFailed
+                }
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
 
     val usernameValid = username.length in 2..24 && username.all { it in USERNAME_CHARS }
@@ -74,7 +98,15 @@ fun EditProfileScreen(onClose: () -> Unit) {
                         isSaving = true
                         errorRes = null
                         scope.launch {
-                            val failure = store.updateProfile(displayName.trim(), username, bio.trim(), hue)
+                            var failure = store.updateProfile(displayName.trim(), username, bio.trim(), hue)
+                            if (failure == null) {
+                                val photo = pickedPhoto
+                                if (photo != null) {
+                                    failure = store.setAvatar(AvatarImageMaker.jpeg(photo))
+                                } else if (removePhoto && me.avatarUrl != null) {
+                                    failure = store.setAvatar(null)
+                                }
+                            }
                             isSaving = false
                             if (failure == null) onClose() else errorRes = failure
                         }
@@ -96,19 +128,51 @@ fun EditProfileScreen(onClose: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
         ) {
+            val pickImage = {
+                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
             Avatar(
-                user = me.copy(displayName = displayName.ifBlank { me.displayName }, avatarHue = hue),
+                user = me.copy(
+                    displayName = displayName.ifBlank { me.displayName },
+                    avatarHue = hue,
+                    avatarUrl = if (removePhoto) null else me.avatarUrl,
+                ),
                 size = 88.dp,
-                modifier = Modifier.clickable { hue = (hue + 0.13f) % 1f },
+                localImage = pickedPhoto,
+                modifier = Modifier.clickable { pickImage() },
             )
             errorRes?.let { res ->
                 Text(text = stringResource(res), color = FlickoColors.Brand, fontSize = 14.sp)
             }
-            Text(
-                text = stringResource(R.string.edit_changeColor),
-                color = FlickoColors.TextSecondary,
-                fontSize = 12.sp,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Text(
+                    text = stringResource(R.string.edit_changePhoto),
+                    color = FlickoColors.Brand,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { pickImage() },
+                )
+                if (hasPhoto) {
+                    Text(
+                        text = stringResource(R.string.edit_removePhoto),
+                        color = FlickoColors.TextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable {
+                            pickedPhoto = null
+                            removePhoto = true
+                        },
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.edit_changeColor),
+                        color = FlickoColors.TextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable { hue = (hue + 0.13f) % 1f },
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(4.dp))
             OutlinedTextField(
                 value = displayName,

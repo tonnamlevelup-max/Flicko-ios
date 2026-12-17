@@ -64,6 +64,7 @@ data class Video(
     val authorUsername: String,
     val authorDisplayName: String,
     val authorAvatarHue: Float,
+    val authorAvatarUrl: String? = null,
     val authorIsVerified: Boolean,
 ) {
     val soundDisplayTitle: String
@@ -75,6 +76,7 @@ data class Video(
             username = authorUsername,
             displayName = authorDisplayName,
             avatarHue = authorAvatarHue,
+            avatarUrl = authorAvatarUrl,
             isVerified = authorIsVerified,
             followedByMe = followingAuthor,
         )
@@ -101,6 +103,7 @@ data class Video(
             authorUsername = json.optStringOrNull("author_username") ?: "",
             authorDisplayName = json.optStringOrNull("author_display_name") ?: "",
             authorAvatarHue = json.optDouble("author_avatar_hue", 0.6).toFloat(),
+            authorAvatarUrl = json.optStringOrNull("author_avatar_url"),
             authorIsVerified = json.optBoolean("author_is_verified", false),
         )
     }
@@ -119,9 +122,10 @@ data class Comment(
     val authorUsername: String,
     val authorDisplayName: String,
     val authorAvatarHue: Float,
+    val authorAvatarUrl: String? = null,
 ) {
     val authorStub: UserProfile
-        get() = UserProfile(id = authorId, username = authorUsername, displayName = authorDisplayName, avatarHue = authorAvatarHue)
+        get() = UserProfile(id = authorId, username = authorUsername, displayName = authorDisplayName, avatarHue = authorAvatarHue, avatarUrl = authorAvatarUrl)
 
     companion object {
         fun fromJson(json: JSONObject): Comment = Comment(
@@ -136,6 +140,7 @@ data class Comment(
             authorUsername = json.optStringOrNull("author_username") ?: "",
             authorDisplayName = json.optStringOrNull("author_display_name") ?: "",
             authorAvatarHue = json.optDouble("author_avatar_hue", 0.6).toFloat(),
+            authorAvatarUrl = json.optStringOrNull("author_avatar_url"),
         )
     }
 }
@@ -181,6 +186,7 @@ data class AppNotification(
     val actorUsername: String,
     val actorDisplayName: String,
     val actorAvatarHue: Float,
+    val actorAvatarUrl: String? = null,
     val videoThumbnailUrl: String?,
     val commentText: String?,
     val followingActor: Boolean,
@@ -191,6 +197,7 @@ data class AppNotification(
             username = actorUsername,
             displayName = actorDisplayName,
             avatarHue = actorAvatarHue,
+            avatarUrl = actorAvatarUrl,
             followedByMe = followingActor,
         )
 
@@ -206,6 +213,7 @@ data class AppNotification(
             actorUsername = json.optStringOrNull("actor_username") ?: "",
             actorDisplayName = json.optStringOrNull("actor_display_name") ?: "",
             actorAvatarHue = json.optDouble("actor_avatar_hue", 0.6).toFloat(),
+            actorAvatarUrl = json.optStringOrNull("actor_avatar_url"),
             videoThumbnailUrl = json.optStringOrNull("video_thumbnail_url"),
             commentText = json.optStringOrNull("comment_text"),
             followingActor = json.optBoolean("following_actor", false),
@@ -221,10 +229,11 @@ data class Conversation(
     val otherUsername: String,
     val otherDisplayName: String,
     val otherAvatarHue: Float,
+    val otherAvatarUrl: String? = null,
     val unreadCount: Int,
 ) {
     val otherStub: UserProfile
-        get() = UserProfile(id = otherId, username = otherUsername, displayName = otherDisplayName, avatarHue = otherAvatarHue)
+        get() = UserProfile(id = otherId, username = otherUsername, displayName = otherDisplayName, avatarHue = otherAvatarHue, avatarUrl = otherAvatarUrl)
 
     companion object {
         fun fromJson(json: JSONObject): Conversation = Conversation(
@@ -235,6 +244,7 @@ data class Conversation(
             otherUsername = json.optStringOrNull("other_username") ?: "",
             otherDisplayName = json.optStringOrNull("other_display_name") ?: "",
             otherAvatarHue = json.optDouble("other_avatar_hue", 0.6).toFloat(),
+            otherAvatarUrl = json.optStringOrNull("other_avatar_url"),
             unreadCount = json.optInt("unread_count", 0),
         )
     }
@@ -258,6 +268,45 @@ data class ChatMessage(
             body = json.optStringOrNull("body") ?: "",
             createdAtMillis = parseTime(json.optStringOrNull("created_at")),
             isRead = json.optStringOrNull("read_at") != null,
+        )
+    }
+}
+
+/** รายงาน 1 รายการในคิวผู้ดูแล (RPC admin_report_queue) */
+data class ModerationItem(
+    val reportId: String,
+    val reason: String,
+    val details: String,
+    val reporterUsername: String,
+    val videoId: String?,
+    val videoUrl: String?,
+    val videoThumbnailUrl: String?,
+    val videoCaption: String?,
+    val videoIsHidden: Boolean,
+    val videoReportCount: Int,
+    val targetUserId: String?,
+    val targetUsername: String?,
+    val targetIsBanned: Boolean,
+    val commentId: String?,
+    val commentText: String?,
+) {
+    companion object {
+        fun fromJson(json: JSONObject): ModerationItem = ModerationItem(
+            reportId = json.getString("report_id"),
+            reason = json.optStringOrNull("reason") ?: "other",
+            details = json.optStringOrNull("details") ?: "",
+            reporterUsername = json.optStringOrNull("reporter_username") ?: "",
+            videoId = json.optStringOrNull("video_id"),
+            videoUrl = json.optStringOrNull("video_url"),
+            videoThumbnailUrl = json.optStringOrNull("video_thumbnail_url"),
+            videoCaption = json.optStringOrNull("video_caption"),
+            videoIsHidden = json.optBoolean("video_is_hidden", false),
+            videoReportCount = json.optInt("video_report_count", 0),
+            targetUserId = json.optStringOrNull("target_user_id"),
+            targetUsername = json.optStringOrNull("target_username"),
+            targetIsBanned = json.optBoolean("target_is_banned", false),
+            commentId = json.optStringOrNull("comment_id"),
+            commentText = json.optStringOrNull("comment_text"),
         )
     }
 }

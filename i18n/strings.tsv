@@ -65,7 +65,7 @@ settings.language	Language	ภาษา
 settings.about	About	เกี่ยวกับ
 settings.version	Version	เวอร์ชัน
 settings.phase	Build	รุ่นทดสอบ
-settings.phaseValue	Phase 5 · polish	เฟส 5 · เก็บงาน
+settings.phaseValue	Phase 6 · creator tools	เฟส 6 · เครื่องมือครีเอเตอร์
 auth.signIn	Sign in	เข้าสู่ระบบ
 auth.signUp	Sign up	สมัครสมาชิก
 auth.signInTitle	Welcome back! Sign in to keep watching.	ยินดีต้อนรับกลับ! เข้าสู่ระบบเพื่อดูต่อ
@@ -198,3 +198,37 @@ notify.activity	%@ new notifications	การแจ้งเตือนให�
 tag.views	%@ views	ยอดดู %@ ครั้ง
 tag.empty	No videos here yet.	ยังไม่มีคลิปที่นี่
 sound.title	Sound	เสียง
+edit.changePhoto	Change photo	เปลี่ยนรูป
+edit.removePhoto	Remove photo	ลบรูป
+edit.photoFailed	Couldn't use this photo. Try another one.	ใช้รูปนี้ไม่ได้ ลองเลือกรูปอื่น
+mod.section	Admin	ผู้ดูแล
+mod.title	Moderation	ตรวจรายงาน
+mod.empty	No open reports. All clear!	ไม่มีรายงานค้าง เรียบร้อยดี
+mod.target	Account: @%@	บัญชี: @%@
+mod.reportedBy	Reported by @%@	รายงานโดย @%@
+mod.reportCount	%@ people reported	มีคนรายงาน %@ คน
+mod.hidden	Hidden	ซ่อนอยู่
+mod.banned	Banned	ถูกแบน
+mod.dismiss	Dismiss	ปล่อยผ่าน
+mod.hide	Hide video	ซ่อนคลิป
+mod.restore	Restore video	คืนคลิป
+mod.deleteComment	Delete comment	ลบคอมเมนต์
+mod.ban	Ban account	แบนบัญชี
+mod.unban	Unban	ยกเลิกแบน
+mod.banConfirm	Ban this account? They won't be able to post, comment or message, and all their videos will be hidden.	แบนบัญชีนี้ไหม? จะโพสต์ คอมเมนต์ และส่งข้อความไม่ได้ และคลิปทั้งหมดจะถูกซ่อน
+mod.done	Done	เรียบร้อย
+filter.none	Normal	ปกติ
+filter.vivid	Vivid	สดใส
+filter.warm	Warm	โทนอุ่น
+filter.cool	Cool	โทนเย็น
+filter.fade	Fade	ซีด
+filter.chrome	Chrome	โครม
+filter.mono	Mono	ขาวดำ
+filter.noir	Noir	ฟิล์มดำ
+editor.filters	Filters	ฟิลเตอร์
+editor.text	Text on video	ข้อความบนคลิป
+editor.textPlaceholder	Add text (optional)	พิมพ์ข้อความ (ไม่บังคับ)
+editor.textPos.top	Top	บน
+editor.textPos.center	Middle	กลาง
+editor.textPos.bottom	Bottom	ล่าง
+sound.use	Use this sound	ใช้เสียงนี้

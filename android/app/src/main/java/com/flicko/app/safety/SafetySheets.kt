@@ -277,7 +277,7 @@ fun ReportSheet(target: ReportTarget, onDismiss: () -> Unit) {
     }
 }
 
-private fun reasonRes(reason: String): Int = when (reason) {
+internal fun reasonRes(reason: String): Int = when (reason) {
     "spam" -> R.string.report_reason_spam
     "nudity" -> R.string.report_reason_nudity
     "violence" -> R.string.report_reason_violence

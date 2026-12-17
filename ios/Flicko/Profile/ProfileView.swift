@@ -396,7 +396,8 @@ struct VideoGrid: View {
     let onSelect: (Video) -> Void
 
     private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
+        // iPhone ได้ 3 คอลัมน์ iPad ได้มากขึ้นตามความกว้างจอ
+        [GridItem(.adaptive(minimum: 110, maximum: 200), spacing: 2)]
     }
 
     var body: some View {

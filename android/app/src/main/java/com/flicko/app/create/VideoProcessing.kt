@@ -48,16 +48,58 @@ object VideoProcessing {
         return output
     }
 
-    /** ตัดช่วง + บีบเป็น mp4 ความสูง 960 px ถ้ายังใหญ่เกินจะลดบิตเรตอีกรอบ */
-    suspend fun exportForUpload(context: Context, source: Uri, startMs: Long, endMs: Long): File {
+    /**
+     * ตัดช่วง + ฟิลเตอร์/ข้อความ + บีบเป็น mp4 ความสูง 960 px ถ้ายังใหญ่เกินจะลดบิตเรตอีกรอบ
+     * ถ้าเลือก "ใช้เสียงนี้" จะตัดเสียงไมค์ทิ้งแล้วใช้เสียงจากคลิปต้นฉบับ (วนซ้ำถ้าสั้นกว่า)
+     */
+    suspend fun exportForUpload(
+        context: Context,
+        source: Uri,
+        startMs: Long,
+        endMs: Long,
+        style: EditStyle = EditStyle(),
+        outputWidth: Int = 540,
+        soundFile: File? = null,
+    ): File {
         for (bitrate in listOf(2_500_000, 1_200_000)) {
             val output = tempFile(context, "flicko-upload", "mp4")
-            val composition = Composition.Builder(EditedMediaItemSequence(listOf(edited(source, startMs, endMs)))).build()
+            val video = editedStyled(source, startMs, endMs, style, outputWidth, removeAudio = soundFile != null)
+            val sequences = mutableListOf(EditedMediaItemSequence(listOf(video)))
+            if (soundFile != null) {
+                val audio = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(soundFile)))
+                    .setRemoveVideo(true)
+                    .build()
+                sequences.add(EditedMediaItemSequence(listOf(audio), /* isLooping= */ true))
+            }
+            val composition = Composition.Builder(sequences).build()
             export(context, composition, output, bitrate)
             if (output.length() in 1..MAX_UPLOAD_BYTES) return output
             output.delete()
         }
         throw VideoTooLargeException()
+    }
+
+    private fun editedStyled(
+        uri: Uri,
+        startMs: Long,
+        endMs: Long,
+        style: EditStyle,
+        outputWidth: Int,
+        removeAudio: Boolean,
+    ): EditedMediaItem {
+        val item = MediaItem.Builder()
+            .setUri(uri)
+            .setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(startMs)
+                    .setEndPositionMs(endMs)
+                    .build(),
+            )
+            .build()
+        return EditedMediaItem.Builder(item)
+            .setRemoveAudio(removeAudio)
+            .setEffects(Effects(listOf(), VideoEffects.effects(style, outputWidth)))
+            .build()
     }
 
     private fun edited(uri: Uri, startMs: Long?, endMs: Long?): EditedMediaItem {

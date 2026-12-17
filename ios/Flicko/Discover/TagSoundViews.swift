@@ -131,6 +131,7 @@ struct SoundView: View {
     @State private var videos: [Video] = []
     @State private var isLoading: Bool = true
     @State private var feedLaunch: FeedLaunch?
+    @State private var useSound: SoundChoice?
 
     var body: some View {
         ScrollView {
@@ -149,6 +150,10 @@ struct SoundView: View {
         }
         .fullScreenCover(item: $feedLaunch) { launch in
             FeedCover(launch: launch)
+                .flickoEnvironment(store: store, localizer: loc)
+        }
+        .fullScreenCover(item: $useSound) { choice in
+            CreateView(sound: choice)
                 .flickoEnvironment(store: store, localizer: loc)
         }
     }
@@ -179,10 +184,33 @@ struct SoundView: View {
                 Text(loc.format("discover.videoCount", String(videos.count)))
                     .font(.system(size: 14))
                     .foregroundStyle(Theme.textSecondary)
+                if let source = soundSourceURL {
+                    Button {
+                        useSound = SoundChoice(title: title, artist: artist, hue: hue, sourceURL: source)
+                    } label: {
+                        Label(loc.t("sound.use"), systemImage: "video.badge.plus")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Capsule().fill(Theme.brand))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 4)
+                }
             }
             Spacer()
         }
         .padding(16)
+    }
+
+    /// คลิปที่เก่าที่สุดของเสียงนี้ = ต้นฉบับ (ใช้เป็นแหล่งเสียง)
+    private var soundSourceURL: URL? {
+        let candidates: [Video] = videos
+            .filter { $0.videoURL.hasPrefix("http") }
+            .sorted { $0.createdAt < $1.createdAt }
+        guard let first = candidates.first else { return nil }
+        return URL(string: first.videoURL)
     }
 
     @ViewBuilder

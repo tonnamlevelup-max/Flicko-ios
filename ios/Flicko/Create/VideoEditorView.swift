@@ -4,6 +4,7 @@ import AVFoundation
 /// ตัดต่อพื้นฐาน: เลือกช่วงเริ่ม/จบ, ใส่แคปชัน แล้วโพสต์ (บีบไฟล์ + อัปโหลด)
 struct VideoEditorView: View {
     let source: EditorSource
+    var sound: SoundChoice? = nil
     let onBack: () -> Void
     let onPosted: () -> Void
 
@@ -16,7 +17,11 @@ struct VideoEditorView: View {
     @State private var caption: String = ""
     @State private var stageKey: String? = nil
     @State private var errorKey: String? = nil
+    @State private var style = EditStyle()
+    @State private var soundAsset: AVAsset? = nil
+    @State private var soundPlayer: AVPlayer? = nil
     @FocusState private var captionFocused: Bool
+    @FocusState private var textFocused: Bool
 
     private static let captionLimit: Int = 300
 
@@ -26,7 +31,12 @@ struct VideoEditorView: View {
             preview
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if let sound = sound {
+                        soundBanner(sound)
+                    }
                     trimSection
+                    filterSection
+                    textSection
                     captionSection
                     if let errorKey = errorKey {
                         Text(loc.t(errorKey))
@@ -52,9 +62,14 @@ struct VideoEditorView: View {
         .onDisappear {
             player?.pause()
             player = nil
+            soundPlayer?.pause()
+            soundPlayer = nil
         }
         .task {
             await loopWithinRange()
+        }
+        .task(id: styleKey) {
+            await applyPreviewStyle()
         }
         .disabled(stageKey != nil)
     }
@@ -159,6 +174,84 @@ struct VideoEditorView: View {
         seek(to: max(start, end - 1.5))
     }
 
+    // MARK: - Sound / Filters / Text
+
+    private func soundBanner(_ sound: SoundChoice) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "music.note")
+                .foregroundStyle(Theme.brand)
+            Text(sound.displayTitle)
+                .font(.system(size: 14, weight: .semibold))
+                .lineLimit(1)
+            Spacer()
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surfaceRaised))
+    }
+
+    private var styleKey: String {
+        style.filter.rawValue + "|" + style.textPosition.rawValue + "|" + style.trimmedText
+    }
+
+    private var filterSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(loc.t("editor.filters"))
+                .font(.system(size: 15, weight: .semibold))
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(VideoFilter.allCases) { filter in
+                        Button {
+                            style.filter = filter
+                        } label: {
+                            Text(loc.t(filter.titleKey))
+                                .font(.system(size: 13, weight: .semibold))
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                .background(
+                                    Capsule().fill(style.filter == filter ? Theme.brand : Theme.surfaceRaised)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    private var textSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(loc.t("editor.text"))
+                .font(.system(size: 15, weight: .semibold))
+            TextField(loc.t("editor.textPlaceholder"), text: $style.text)
+                .focused($textFocused)
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surfaceRaised))
+                .onChange(of: style.text) { _, newValue in
+                    if newValue.count > EditStyle.textLimit {
+                        style.text = String(newValue.prefix(EditStyle.textLimit))
+                    }
+                }
+            if !style.trimmedText.isEmpty {
+                Picker(loc.t("editor.text"), selection: $style.textPosition) {
+                    ForEach(TextPosition.allCases) { position in
+                        Text(loc.t(position.titleKey)).tag(position)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+        }
+    }
+
+    /// พรีวิวฟิลเตอร์/ข้อความแบบสด (รอพิมพ์หยุดก่อนนิดหนึ่ง)
+    private func applyPreviewStyle() async {
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        guard !Task.isCancelled else { return }
+        let composition: AVVideoComposition? = await VideoEffects.composition(for: source.asset, style: style)
+        guard !Task.isCancelled else { return }
+        player?.currentItem?.videoComposition = composition
+    }
+
     // MARK: - Caption
 
     private var captionSection: some View {
@@ -205,6 +298,26 @@ struct VideoEditorView: View {
             start = 0
             newPlayer.play()
         }
+        if let sound = sound, soundPlayer == nil {
+            player?.isMuted = true
+            Task {
+                let local: URL = await VideoCache.shared.prefetch(sound.sourceURL) ?? sound.sourceURL
+                let asset = AVURLAsset(url: local)
+                soundAsset = asset
+                let audio = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+                soundPlayer = audio
+                restartSound()
+            }
+        }
+    }
+
+    /// เสียงที่เลือกเริ่มใหม่พร้อมกับช่วงที่ตัด
+    private func restartSound() {
+        guard let audio = soundPlayer else { return }
+        audio.seek(to: .zero)
+        if stageKey == nil {
+            audio.play()
+        }
     }
 
     private func seek(to seconds: Double) {
@@ -219,6 +332,7 @@ struct VideoEditorView: View {
             let now: Double = player.currentTime().seconds
             if now.isFinite && (now >= end || now < start - 0.25) {
                 seek(to: start)
+                restartSound()
                 if stageKey == nil {
                     player.play()
                 }
@@ -230,17 +344,31 @@ struct VideoEditorView: View {
 
     private func post() {
         captionFocused = false
+        textFocused = false
         errorKey = nil
         player?.pause()
+        soundPlayer?.pause()
+        let chosenStyle: EditStyle = style
+        let chosenSound: SoundChoice? = sound
+        let chosenSoundAsset: AVAsset? = soundAsset
         stageKey = "editor.stage.compressing"
         let trimmedStart: Double = start
         let trimmedEnd: Double = end
         let text: String = caption.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
             do {
-                let file: URL = try await VideoProcessing.exportForUpload(source, start: trimmedStart, end: trimmedEnd)
+                if chosenSound != nil && chosenSoundAsset == nil {
+                    throw VideoProcessingError.exportFailed("Sound not ready")
+                }
+                let file: URL = try await VideoProcessing.exportForUpload(
+                    source,
+                    start: trimmedStart,
+                    end: trimmedEnd,
+                    style: chosenStyle,
+                    sound: chosenSoundAsset
+                )
                 let cover: Data? = await VideoProcessing.coverJPEG(from: file, at: 0.3)
-                try await store.postVideo(fileURL: file, cover: cover, caption: text) { stage in
+                try await store.postVideo(fileURL: file, cover: cover, caption: text, sound: chosenSound) { stage in
                     switch stage {
                     case .uploadingVideo: stageKey = "editor.stage.uploading"
                     case .uploadingCover: stageKey = "editor.stage.cover"

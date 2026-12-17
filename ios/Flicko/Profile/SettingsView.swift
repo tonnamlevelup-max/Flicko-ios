@@ -37,6 +37,18 @@ struct SettingsView: View {
                     Text(loc.t("settings.account"))
                 }
 
+                if store.isAdmin {
+                    Section {
+                        NavigationLink {
+                            ModerationView()
+                        } label: {
+                            Label(loc.t("mod.title"), systemImage: "checkmark.shield")
+                        }
+                    } header: {
+                        Text(loc.t("mod.section"))
+                    }
+                }
+
                 Section {
                     Toggle(isOn: $backgroundCheck) {
                         VStack(alignment: .leading, spacing: 2) {
