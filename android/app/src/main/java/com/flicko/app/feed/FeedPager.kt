@@ -18,6 +18,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.flicko.app.R
 import com.flicko.app.data.Video
+import com.flicko.app.data.LocalAppStore
+import kotlinx.coroutines.delay
 
 /** ฟีดแนวตั้ง ปัดขึ้นลงทีละคลิปแบบเต็มจอ */
 @OptIn(ExperimentalFoundationApi::class)
@@ -40,6 +42,16 @@ fun FeedPager(
     val videoIds = videos.map { it.id }
     LaunchedEffect(videoIds, currentIndex, isActive) {
         pool.update(videos, currentIndex, isActive)
+    }
+
+    // นับ 1 วิว เมื่อคลิปเล่นอยู่บนจอครบ 2 วินาที (หยุด/ปัดออกก่อน = ไม่นับ)
+    val store = LocalAppStore.current
+    val currentId = videos.getOrNull(currentIndex)?.id
+    val playing = isActive && !pool.isUserPaused
+    LaunchedEffect(currentId, playing) {
+        if (currentId == null || !playing) return@LaunchedEffect
+        delay(2_000)
+        store.recordView(currentId)
     }
 
     VerticalPager(

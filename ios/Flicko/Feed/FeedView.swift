@@ -8,6 +8,7 @@ struct FeedView: View {
     var bottomInset: CGFloat = 0
     var onOpenProfile: ((String) -> Void)? = nil
 
+    @EnvironmentObject private var store: AppStore
     @StateObject private var pool = FeedPlayerPool()
     @State private var currentID: String?
     @State private var isVisible: Bool = false
@@ -61,6 +62,9 @@ struct FeedView: View {
             .onChange(of: isActive) { _, _ in
                 syncPlayback()
             }
+            .task(id: viewKey) {
+                await countViewAfterDelay()
+            }
             .onChange(of: videoIDs) { _, newIDs in
                 if let id = currentID, newIDs.contains(id) {
                     syncPlayback()
@@ -69,6 +73,20 @@ struct FeedView: View {
                 }
             }
         }
+    }
+
+    /// เปลี่ยนเมื่อคลิปปัจจุบัน / การเล่น / การหยุด เปลี่ยน → เริ่มจับเวลานับวิวใหม่
+    private var viewKey: String {
+        let playing: Bool = isActive && isVisible && !pool.isUserPaused
+        return (currentID ?? "") + (playing ? "|playing" : "|stopped")
+    }
+
+    /// นับ 1 วิว เมื่อคลิปเล่นอยู่บนจอครบ 2 วินาที
+    private func countViewAfterDelay() async {
+        guard let id = currentID, isActive, isVisible, !pool.isUserPaused else { return }
+        try? await Task.sleep(nanoseconds: 2_000_000_000)
+        guard !Task.isCancelled, currentID == id else { return }
+        await store.recordView(id)
     }
 
     private var videoIDs: [String] {

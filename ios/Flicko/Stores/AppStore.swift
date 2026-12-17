@@ -46,6 +46,7 @@ final class AppStore: ObservableObject {
 
     func reset() {
         isAdmin = false
+        viewedThisSession = [:]
         myID = ""
         users = [:]
         videosByID = [:]
@@ -285,6 +286,25 @@ final class AppStore: ObservableObject {
             return AuthService.errorKey(for: error)
         } catch {
             return "edit.photoFailed"
+        }
+    }
+
+    // MARK: - Views
+
+    /// คลิปที่ส่งยอดวิวไปแล้วในรอบนี้ (เซิร์ฟเวอร์กันซ้ำ 1 ชั่วโมงอยู่แล้ว ตรงนี้แค่ลดการเรียกซ้ำ)
+    private var viewedThisSession: [String: Date] = [:]
+
+    func recordView(_ videoID: String) async {
+        if let last = viewedThisSession[videoID], Date().timeIntervalSince(last) < 3600 { return }
+        viewedThisSession[videoID] = Date()
+        guard let data = try? await api.rpcData("record_view", body: JSONBody.make(["p_video": videoID])) else {
+            viewedThisSession[videoID] = nil
+            return
+        }
+        let text: String = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        if text == "true", var video = videosByID[videoID] {
+            video.viewCount += 1
+            videosByID[videoID] = video
         }
     }
 

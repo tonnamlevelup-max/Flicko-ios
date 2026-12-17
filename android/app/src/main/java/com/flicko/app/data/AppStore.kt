@@ -69,6 +69,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
 
     fun reset() {
         isAdmin = false
+        viewedThisSession.clear()
         myId = ""
         users.clear()
         videosById.clear()
@@ -302,6 +303,29 @@ class AppStore(application: Application) : AndroidViewModel(application) {
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             AuthService.errorResFor(e)
+        }
+    }
+
+    // ---------- Views ----------
+
+    /** คลิปที่ส่งยอดวิวไปแล้วในรอบนี้ (เซิร์ฟเวอร์กันซ้ำ 1 ชั่วโมงอยู่แล้ว ตรงนี้แค่ลดการเรียกซ้ำ) */
+    private val viewedThisSession = mutableMapOf<String, Long>()
+
+    suspend fun recordView(videoId: String) {
+        val client = api ?: return
+        val now = System.currentTimeMillis()
+        val last = viewedThisSession[videoId]
+        if (last != null && now - last < 3_600_000L) return
+        viewedThisSession[videoId] = now
+        val counted = try {
+            client.rpcText("record_view", JSONObject().put("p_video", videoId)).trim() == "true"
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            viewedThisSession.remove(videoId)
+            false
+        }
+        if (counted) {
+            videosById[videoId]?.let { videosById[videoId] = it.copy(viewCount = it.viewCount + 1) }
         }
     }
 
