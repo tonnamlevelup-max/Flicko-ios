@@ -47,12 +47,29 @@ struct FollowListView: View {
                 message(icon: "person.2", text: loc.t(kind == .followers ? "follow.emptyFollowers" : "follow.emptyFollowing"))
             } else {
                 List(users) { user in
-                    FollowRow(user: user)
+                    FollowRow(
+                        user: user,
+                        isFollowersTab: kind == .followers,
+                        canRemove: kind == .followers && userID == store.myID,
+                        onRemove: { remove(user) }
+                    )
                         .listRowBackground(Theme.background)
                         .listRowSeparator(.hidden)
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
+            }
+        }
+    }
+
+    /// เอาผู้ติดตามคนนี้ออก (เฉพาะรายชื่อผู้ติดตามของตัวเอง)
+    private func remove(_ user: UserProfile) {
+        guard case .loaded(let users) = state else { return }
+        state = .loaded(users.filter { $0.id != user.id })
+        Task {
+            let ok: Bool = await store.removeFollower(user.id)
+            if !ok {
+                state = .loaded(users)
             }
         }
     }
@@ -85,6 +102,9 @@ enum FollowListState {
 
 private struct FollowRow: View {
     let user: UserProfile
+    var isFollowersTab: Bool = false
+    var canRemove: Bool = false
+    var onRemove: () -> Void = {}
 
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var loc: Localizer
@@ -115,6 +135,20 @@ private struct FollowRow: View {
             if user.id != store.myID {
                 followButton
             }
+            if canRemove {
+                Menu {
+                    Button(role: .destructive, action: onRemove) {
+                        Label(loc.t("follow.remove"), systemImage: "person.badge.minus")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(loc.t("safety.options")))
+            }
         }
         .padding(.vertical, 4)
     }
@@ -125,7 +159,8 @@ private struct FollowRow: View {
             store.rememberUser(user)
             store.toggleFollow(user.id)
         } label: {
-            Text(loc.t(following ? "profile.followingState" : "action.follow"))
+            // ในรายชื่อผู้ติดตาม ถ้าเราติดตามกลับแล้ว = เพื่อนกัน
+            Text(loc.t(following ? (isFollowersTab ? "follow.friends" : "profile.followingState") : (isFollowersTab ? "follow.followBack" : "action.follow")))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color.white)
                 .frame(width: 104, height: 32)

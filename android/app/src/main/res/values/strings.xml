@@ -264,4 +264,8 @@
     <string name="pin_done">Pinned to your profile</string>
     <string name="pin_removed">Unpinned</string>
     <string name="pin_limit">You can pin up to 3 videos. Unpin one first.</string>
+    <string name="follow_remove">Remove this follower</string>
+    <string name="follow_removed">Follower removed</string>
+    <string name="follow_friends">Friends</string>
+    <string name="follow_followBack">Follow back</string>
 </resources>

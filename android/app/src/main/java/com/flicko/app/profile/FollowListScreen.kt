@@ -1,5 +1,11 @@
 package com.flicko.app.profile
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +66,7 @@ fun FollowListScreen(userId: String, initialKind: String, onBack: () -> Unit, on
     val store = LocalAppStore.current
     var kind by rememberSaveable { mutableStateOf(initialKind) }
     var state by remember { mutableStateOf<FollowListState>(FollowListState.Loading) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(kind) {
         state = FollowListState.Loading
         state = store.followList(userId, kind)
@@ -111,9 +118,22 @@ fun FollowListScreen(userId: String, initialKind: String, onBack: () -> Unit, on
                     stringResource(if (kind == "followers") R.string.follow_emptyFollowers else R.string.follow_emptyFollowing),
                 )
             } else {
+                val canRemove = kind == "followers" && userId == store.myId
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                     items(current.users, key = { it.id }) { user ->
-                        FollowRow(user, onOpenProfile)
+                        FollowRow(
+                            user = user,
+                            isFollowersTab = kind == "followers",
+                            canRemove = canRemove,
+                            onOpenProfile = onOpenProfile,
+                            onRemove = {
+                                // เอาออกจากจอทันที ถ้าไม่สำเร็จค่อยใส่กลับ
+                                state = FollowListState.Loaded(current.users.filter { it.id != user.id })
+                                scope.launch {
+                                    if (!store.removeFollower(user.id)) state = current
+                                }
+                            },
+                        )
                     }
                 }
             }
@@ -142,8 +162,15 @@ private fun Message(icon: ImageVector, text: String) {
 }
 
 @Composable
-private fun FollowRow(user: UserProfile, onOpenProfile: (String) -> Unit) {
+private fun FollowRow(
+    user: UserProfile,
+    isFollowersTab: Boolean,
+    canRemove: Boolean,
+    onOpenProfile: (String) -> Unit,
+    onRemove: () -> Unit,
+) {
     val store = LocalAppStore.current
+    var menuOpen by remember { mutableStateOf(false) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -193,12 +220,45 @@ private fun FollowRow(user: UserProfile, onOpenProfile: (String) -> Unit) {
                         store.toggleFollow(user.id)
                     },
             ) {
+                // ในรายชื่อผู้ติดตาม ถ้าเราติดตามกลับแล้ว = เพื่อนกัน
                 Text(
-                    stringResource(if (following) R.string.profile_followingState else R.string.action_follow),
+                    stringResource(
+                        when {
+                            following && isFollowersTab -> R.string.follow_friends
+                            following -> R.string.profile_followingState
+                            isFollowersTab -> R.string.follow_followBack
+                            else -> R.string.action_follow
+                        },
+                    ),
                     color = Color.White,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
+            }
+        }
+        if (canRemove) {
+            Box {
+                Icon(
+                    imageVector = Icons.Filled.MoreHoriz,
+                    contentDescription = stringResource(R.string.safety_options),
+                    tint = FlickoColors.TextSecondary,
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(50))
+                        .clickable { menuOpen = true }
+                        .padding(4.dp),
+                )
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.follow_remove)) },
+                        leadingIcon = { Icon(Icons.Filled.PersonRemove, contentDescription = null) },
+                        onClick = {
+                            menuOpen = false
+                            onRemove()
+                        },
+                    )
+                }
             }
         }
     }

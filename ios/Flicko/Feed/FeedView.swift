@@ -12,6 +12,7 @@ struct FeedView: View {
     @StateObject private var pool = FeedPlayerPool()
     @State private var currentID: String?
     @State private var isVisible: Bool = false
+    @State private var userHasScrolled: Bool = false
     private let startID: String?
 
     init(
@@ -42,13 +43,23 @@ struct FeedView: View {
                 .scrollTargetLayout()
             }
             .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $currentID)
+            .scrollPosition(id: $currentID, anchor: .top)
             .scrollIndicators(.hidden)
             .background(Color.black)
             .onAppear {
                 isVisible = true
-                if let startID = startID, startID != videos.first?.id {
+                if let startID = startID {
                     proxy.scrollTo(startID, anchor: .top)
+                    currentID = startID
+                    // ตอนเปิดแบบเต็มจอ ขนาดจอยังเปลี่ยนระหว่างแอนิเมชัน ตัวแบ่งหน้าอาจไปค้างคลิปถัดไป
+                    // จึงยืนยันตำแหน่งเริ่มต้นอีกครั้งหลังแอนิเมชันจบ
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 450_000_000)
+                        if currentID != startID && !userHasScrolled {
+                            proxy.scrollTo(startID, anchor: .top)
+                            currentID = startID
+                        }
+                    }
                 }
                 syncPlayback()
             }
@@ -59,6 +70,9 @@ struct FeedView: View {
             .onChange(of: currentID) { _, _ in
                 syncPlayback()
             }
+            .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in
+                userHasScrolled = true
+            })
             .onChange(of: isActive) { _, _ in
                 syncPlayback()
             }

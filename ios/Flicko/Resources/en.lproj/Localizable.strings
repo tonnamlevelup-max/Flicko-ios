@@ -262,3 +262,7 @@
 "pin.done" = "Pinned to your profile";
 "pin.removed" = "Unpinned";
 "pin.limit" = "You can pin up to 3 videos. Unpin one first.";
+"follow.remove" = "Remove this follower";
+"follow.removed" = "Follower removed";
+"follow.friends" = "Friends";
+"follow.followBack" = "Follow back";

@@ -376,6 +376,19 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// เอาผู้ติดตามออก (เขาจะไม่ได้ติดตามเราแล้ว แต่เรายังติดตามเขาได้ตามเดิม)
+    func removeFollower(_ userID: String) async -> Bool {
+        do {
+            try await api.rpc("remove_follower", body: JSONBody.make(["p_user": userID]))
+            await loadProfile(myID)
+            toastKey = "follow.removed"
+            return true
+        } catch {
+            toastKey = "error.generic"
+            return false
+        }
+    }
+
     /// ตั้งค่าให้คนอื่นดูรายชื่อของเราได้ไหม
     func setFollowPrivacy(showFollowing: Bool, showFollowers: Bool) async -> Bool {
         do {

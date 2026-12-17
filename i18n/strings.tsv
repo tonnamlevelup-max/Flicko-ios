@@ -261,3 +261,7 @@ pin.badge	Pinned	ปักหมุด
 pin.done	Pinned to your profile	ปักหมุดบนโปรไฟล์แล้ว
 pin.removed	Unpinned	เลิกปักหมุดแล้ว
 pin.limit	You can pin up to 3 videos. Unpin one first.	ปักหมุดได้สูงสุด 3 คลิป เลิกปักหมุดคลิปอื่นก่อน
+follow.remove	Remove this follower	เอาผู้ติดตามคนนี้ออก
+follow.removed	Follower removed	เอาผู้ติดตามออกแล้ว
+follow.friends	Friends	เพื่อน
+follow.followBack	Follow back	ติดตามกลับ

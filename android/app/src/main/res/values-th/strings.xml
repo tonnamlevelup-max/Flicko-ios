@@ -263,4 +263,8 @@
     <string name="pin_done">ปักหมุดบนโปรไฟล์แล้ว</string>
     <string name="pin_removed">เลิกปักหมุดแล้ว</string>
     <string name="pin_limit">ปักหมุดได้สูงสุด 3 คลิป เลิกปักหมุดคลิปอื่นก่อน</string>
+    <string name="follow_remove">เอาผู้ติดตามคนนี้ออก</string>
+    <string name="follow_removed">เอาผู้ติดตามออกแล้ว</string>
+    <string name="follow_friends">เพื่อน</string>
+    <string name="follow_followBack">ติดตามกลับ</string>
 </resources>

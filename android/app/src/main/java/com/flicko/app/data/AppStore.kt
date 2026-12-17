@@ -377,6 +377,21 @@ class AppStore(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** เอาผู้ติดตามออก (เขาจะไม่ได้ติดตามเราแล้ว แต่เรายังติดตามเขาได้ตามเดิม) */
+    suspend fun removeFollower(userId: String): Boolean {
+        val client = api ?: return false
+        return try {
+            client.rpc("remove_follower", JSONObject().put("p_user", userId))
+            loadProfile(myId)
+            toastRes = R.string.follow_removed
+            true
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            toastRes = R.string.error_generic
+            false
+        }
+    }
+
     /** ตั้งค่าให้คนอื่นดูรายชื่อของเราได้ไหม */
     suspend fun setFollowPrivacy(showFollowing: Boolean, showFollowers: Boolean): Boolean {
         val client = api ?: return false
