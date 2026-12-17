@@ -75,6 +75,7 @@ fun ProfileScreen(
     onOpenFeed: (List<Video>, Int) -> Unit,
     onEditProfile: () -> Unit,
     onSettings: () -> Unit,
+    onMessage: (() -> Unit)? = null,
 ) {
     val store = LocalAppStore.current
     val isMe = userId == store.myId
@@ -186,6 +187,7 @@ fun ProfileScreen(
                     isMe = isMe,
                     onEditProfile = onEditProfile,
                     onSettings = onSettings,
+                    onMessage = onMessage,
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -232,6 +234,7 @@ private fun ProfileHeader(
     isMe: Boolean,
     onEditProfile: () -> Unit,
     onSettings: () -> Unit,
+    onMessage: (() -> Unit)?,
 ) {
     val store = LocalAppStore.current
     val profile = store.user(userId)
@@ -292,7 +295,11 @@ private fun ProfileHeader(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
-                SecondaryButton(stringResource(R.string.profile_message), enabled = false, onClick = {})
+                SecondaryButton(
+                    stringResource(R.string.profile_message),
+                    enabled = onMessage != null && !store.isBlocked(userId),
+                    onClick = { onMessage?.invoke() },
+                )
             }
         }
         Spacer(modifier = Modifier.height(14.dp))

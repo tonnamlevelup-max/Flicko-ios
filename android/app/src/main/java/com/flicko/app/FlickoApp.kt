@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -65,6 +66,10 @@ import com.flicko.app.auth.ServerSetupScreen
 import com.flicko.app.auth.SignInScreen
 import com.flicko.app.auth.SplashScreen
 import com.flicko.app.data.AppStore
+import com.flicko.app.data.InboxStore
+import com.flicko.app.data.LocalInbox
+import com.flicko.app.inbox.ChatScreen
+import com.flicko.app.inbox.NewMessageScreen
 import com.flicko.app.data.AuthPhase
 import com.flicko.app.data.AuthService
 import com.flicko.app.data.LocalAuth
@@ -89,10 +94,12 @@ sealed interface Route {
     data object EditProfile : Route
     data object Settings : Route
     data object Create : Route
+    data class Chat(val otherId: String) : Route
+    data object NewMessage : Route
 }
 
 @Composable
-fun FlickoApp(store: AppStore) {
+fun FlickoApp(store: AppStore, inbox: InboxStore) {
     var tab by rememberSaveable { mutableStateOf(AppTab.Home) }
     val stack = remember { mutableStateListOf<Route>() }
     val tabStates = rememberSaveableStateHolder()
@@ -106,7 +113,7 @@ fun FlickoApp(store: AppStore) {
 
     BackHandler(enabled = stack.isNotEmpty()) { pop() }
 
-    CompositionLocalProvider(LocalAppStore provides store) {
+    CompositionLocalProvider(LocalAppStore provides store, LocalInbox provides inbox) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -125,7 +132,12 @@ fun FlickoApp(store: AppStore) {
                                 onOpenProfile = { push(Route.UserProfile(it)) },
                                 onOpenFeed = openFeed,
                             )
-                            AppTab.Inbox -> InboxScreen()
+                            AppTab.Inbox -> InboxScreen(
+                                onOpenChat = { push(Route.Chat(it)) },
+                                onOpenProfile = { push(Route.UserProfile(it)) },
+                                onOpenFeed = openFeed,
+                                onNewMessage = { push(Route.NewMessage) },
+                            )
                             AppTab.Profile -> ProfileScreen(
                                 userId = store.myId,
                                 onBack = null,
@@ -138,6 +150,7 @@ fun FlickoApp(store: AppStore) {
                 }
                 BottomBar(
                     selected = tab,
+                    inboxBadge = inbox.badgeCount,
                     onSelect = { tab = it },
                     onCreate = { push(Route.Create) },
                 )
@@ -166,7 +179,7 @@ fun FlickoApp(store: AppStore) {
 
 /** ประตูหน้าแรก: เลือกหน้าตามสถานะการล็อกอิน */
 @Composable
-fun FlickoRoot(auth: AuthService, store: AppStore) {
+fun FlickoRoot(auth: AuthService, store: AppStore, inbox: InboxStore) {
     LaunchedEffect(Unit) { auth.bootstrap() }
     CompositionLocalProvider(LocalAuth provides auth, LocalAppStore provides store) {
         Box(
@@ -174,6 +187,10 @@ fun FlickoRoot(auth: AuthService, store: AppStore) {
                 .fillMaxSize()
                 .background(Color.Black),
         ) {
+            val signedIn = auth.phase == AuthPhase.SignedIn
+            LaunchedEffect(signedIn) {
+                if (!signedIn) inbox.stop()
+            }
             when (val phase = auth.phase) {
                 AuthPhase.Loading -> SplashScreen()
                 AuthPhase.NeedsServer -> ServerSetupScreen()
@@ -183,10 +200,13 @@ fun FlickoRoot(auth: AuthService, store: AppStore) {
                 AuthPhase.SignedIn -> {
                     val me = auth.me
                     LaunchedEffect(me?.id) {
-                        if (me != null) store.start(auth.api, me)
+                        if (me != null) {
+                            store.start(auth.api, me)
+                            inbox.start(auth.api, me.id)
+                        }
                     }
                     if (store.myId.isNotEmpty()) {
-                        FlickoApp(store)
+                        FlickoApp(store, inbox)
                     } else {
                         SplashScreen()
                     }
@@ -236,6 +256,19 @@ private fun RouteScreen(
             onOpenFeed = openFeed,
             onEditProfile = { push(Route.EditProfile) },
             onSettings = { push(Route.Settings) },
+            onMessage = { push(Route.Chat(route.userId)) },
+        )
+        is Route.Chat -> ChatScreen(
+            otherId = route.otherId,
+            onBack = onBack,
+            onOpenProfile = { push(Route.UserProfile(it)) },
+        )
+        Route.NewMessage -> NewMessageScreen(
+            onBack = onBack,
+            onPick = { otherId ->
+                onBack()
+                push(Route.Chat(otherId))
+            },
         )
         is Route.Feed -> FeedRouteScreen(route = route, isResumed = isResumed, onBack = onBack)
         Route.EditProfile -> EditProfileScreen(onClose = onBack)
@@ -278,6 +311,7 @@ private fun BottomBar(
     selected: AppTab,
     onSelect: (AppTab) -> Unit,
     onCreate: () -> Unit,
+    inboxBadge: Int = 0,
 ) {
     Column(
         modifier = Modifier
@@ -297,7 +331,7 @@ private fun BottomBar(
             Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
                 CreateButton(onCreate)
             }
-            TabItem(AppTab.Inbox, selected, Icons.Filled.Inbox, Icons.Outlined.Inbox, stringResource(R.string.tab_inbox), onSelect, Modifier.weight(1f))
+            TabItem(AppTab.Inbox, selected, Icons.Filled.Inbox, Icons.Outlined.Inbox, stringResource(R.string.tab_inbox), onSelect, Modifier.weight(1f), badge = inboxBadge)
             TabItem(AppTab.Profile, selected, Icons.Filled.Person, Icons.Outlined.Person, stringResource(R.string.tab_profile), onSelect, Modifier.weight(1f))
         }
     }
@@ -312,6 +346,7 @@ private fun TabItem(
     title: String,
     onSelect: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
+    badge: Int = 0,
 ) {
     val isSelected = tab == selected
     val color = if (isSelected) Color.White else Color.White.copy(alpha = 0.55f)
@@ -322,12 +357,28 @@ private fun TabItem(
             indication = null,
         ) { onSelect(tab) },
     ) {
-        Icon(
-            imageVector = if (isSelected) selectedIcon else icon,
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier.size(25.dp),
-        )
+        Box {
+            Icon(
+                imageVector = if (isSelected) selectedIcon else icon,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(25.dp),
+            )
+            if (badge > 0) {
+                Text(
+                    text = if (badge > 99) "99+" else badge.toString(),
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 10.dp, y = (-4).dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(FlickoColors.Brand)
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                )
+            }
+        }
         Text(
             text = title,
             color = color,

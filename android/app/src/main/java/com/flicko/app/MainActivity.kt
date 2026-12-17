@@ -10,12 +10,14 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import com.flicko.app.data.AppStore
 import com.flicko.app.data.AuthService
+import com.flicko.app.data.InboxStore
 import com.flicko.app.profile.LanguageManager
 import com.flicko.app.ui.FlickoTheme
 
 class MainActivity : AppCompatActivity() {
     private val auth: AuthService by viewModels()
     private val store: AppStore by viewModels()
+    private val inbox: InboxStore by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -28,7 +30,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) handleLink(intent)
         setContent {
             FlickoTheme {
-                FlickoRoot(auth = auth, store = store)
+                FlickoRoot(auth = auth, store = store, inbox = inbox)
             }
         }
     }

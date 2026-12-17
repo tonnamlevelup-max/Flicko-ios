@@ -227,6 +227,25 @@ class SupabaseApi(private val secure: SecureStore) {
         send("POST", "rest/v1/rpc/$function", body = body.toString())
     }
 
+    /** เรียก RPC แล้วคืนผลลัพธ์ดิบ (JSON) */
+    suspend fun rpcText(function: String, body: JSONObject = JSONObject()): String =
+        send("POST", "rest/v1/rpc/$function", body = body.toString())
+
+    // ---------- Realtime ----------
+
+    /** token ที่ยังไม่หมดอายุ (ต่ออายุให้ถ้าใกล้หมด) */
+    suspend fun accessToken(): String = validSession().accessToken
+
+    /** wss://<project>.supabase.co/realtime/v1/websocket?apikey=...&vsn=1.0.0 */
+    fun realtimeUrl(): String {
+        val current = config ?: throw ApiException.NotConfigured()
+        return Uri.parse(current.url.replaceFirst("https://", "wss://") + "/realtime/v1/websocket").buildUpon()
+            .appendQueryParameter("apikey", current.key)
+            .appendQueryParameter("vsn", "1.0.0")
+            .build()
+            .toString()
+    }
+
     // ---------- Storage ----------
 
     /** อัปโหลดไฟล์ไปที่ bucket (โฟลเดอร์แรกต้องเป็น user id ตาม policy) */

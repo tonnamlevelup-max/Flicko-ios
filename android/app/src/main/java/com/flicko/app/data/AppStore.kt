@@ -191,6 +191,27 @@ class AppStore(application: Application) : AndroidViewModel(application) {
 
     fun user(id: String): UserProfile? = users[id]
 
+    /** เก็บข้อมูลผู้ใช้ย่อ (จากแจ้งเตือน/แชต) ไว้ ถ้ายังไม่มีข้อมูลเต็ม */
+    fun rememberUser(user: UserProfile) {
+        if (user.id.isEmpty() || users.containsKey(user.id)) return
+        users[user.id] = user
+    }
+
+    /** โหลดคลิปเดียว (เช่น เปิดจากแจ้งเตือน) คืน null ถ้าถูกลบ/ซ่อนไปแล้ว */
+    suspend fun fetchVideo(id: String): Video? {
+        videosById[id]?.let { return it }
+        val client = api ?: return null
+        val array = try {
+            client.select("video_feed", listOf("select" to "*", Q.eq("id", id), "limit" to "1"))
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            return null
+        }
+        val video = videos(array).firstOrNull() ?: return null
+        ingest(listOf(video))
+        return video
+    }
+
     val suggestedCreators: List<UserProfile> get() = suggestedIds.mapNotNull { users[it] }
 
     fun isFollowing(userId: String): Boolean = followOverride[userId] ?: users[userId]?.followedByMe ?: false

@@ -167,3 +167,97 @@ fun parseTime(text: String?): Long {
         System.currentTimeMillis()
     }
 }
+
+// ---------- Inbox (เฟส 4) ----------
+
+data class AppNotification(
+    val id: String,
+    val type: String,
+    val actorId: String,
+    val videoId: String?,
+    val commentId: String?,
+    val createdAtMillis: Long,
+    val isRead: Boolean,
+    val actorUsername: String,
+    val actorDisplayName: String,
+    val actorAvatarHue: Float,
+    val videoThumbnailUrl: String?,
+    val commentText: String?,
+    val followingActor: Boolean,
+) {
+    val actorStub: UserProfile
+        get() = UserProfile(
+            id = actorId,
+            username = actorUsername,
+            displayName = actorDisplayName,
+            avatarHue = actorAvatarHue,
+            followedByMe = followingActor,
+        )
+
+    companion object {
+        fun fromJson(json: JSONObject): AppNotification = AppNotification(
+            id = json.getString("id"),
+            type = json.optStringOrNull("type") ?: "like",
+            actorId = json.optStringOrNull("actor_id") ?: "",
+            videoId = json.optStringOrNull("video_id"),
+            commentId = json.optStringOrNull("comment_id"),
+            createdAtMillis = parseTime(json.optStringOrNull("created_at")),
+            isRead = json.optStringOrNull("read_at") != null,
+            actorUsername = json.optStringOrNull("actor_username") ?: "",
+            actorDisplayName = json.optStringOrNull("actor_display_name") ?: "",
+            actorAvatarHue = json.optDouble("actor_avatar_hue", 0.6).toFloat(),
+            videoThumbnailUrl = json.optStringOrNull("video_thumbnail_url"),
+            commentText = json.optStringOrNull("comment_text"),
+            followingActor = json.optBoolean("following_actor", false),
+        )
+    }
+}
+
+data class Conversation(
+    val otherId: String,
+    val lastBody: String,
+    val lastSenderId: String,
+    val lastAtMillis: Long,
+    val otherUsername: String,
+    val otherDisplayName: String,
+    val otherAvatarHue: Float,
+    val unreadCount: Int,
+) {
+    val otherStub: UserProfile
+        get() = UserProfile(id = otherId, username = otherUsername, displayName = otherDisplayName, avatarHue = otherAvatarHue)
+
+    companion object {
+        fun fromJson(json: JSONObject): Conversation = Conversation(
+            otherId = json.getString("other_id"),
+            lastBody = json.optStringOrNull("last_body") ?: "",
+            lastSenderId = json.optStringOrNull("last_sender_id") ?: "",
+            lastAtMillis = parseTime(json.optStringOrNull("last_at")),
+            otherUsername = json.optStringOrNull("other_username") ?: "",
+            otherDisplayName = json.optStringOrNull("other_display_name") ?: "",
+            otherAvatarHue = json.optDouble("other_avatar_hue", 0.6).toFloat(),
+            unreadCount = json.optInt("unread_count", 0),
+        )
+    }
+}
+
+data class ChatMessage(
+    val id: String,
+    val senderId: String,
+    val recipientId: String,
+    val body: String,
+    val createdAtMillis: Long,
+    val isRead: Boolean,
+    /** ข้อความที่กำลังส่ง (ยังไม่ถึงเซิร์ฟเวอร์) */
+    val isPending: Boolean = false,
+) {
+    companion object {
+        fun fromJson(json: JSONObject): ChatMessage = ChatMessage(
+            id = json.getString("id"),
+            senderId = json.optStringOrNull("sender_id") ?: "",
+            recipientId = json.optStringOrNull("recipient_id") ?: "",
+            body = json.optStringOrNull("body") ?: "",
+            createdAtMillis = parseTime(json.optStringOrNull("created_at")),
+            isRead = json.optStringOrNull("read_at") != null,
+        )
+    }
+}
