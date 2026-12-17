@@ -258,4 +258,10 @@
     <string name="privacy_showFollowing">Show my following list</string>
     <string name="privacy_showFollowers">Show my followers list</string>
     <string name="privacy_note">When off, others still see the numbers but not the names. You can always see your own lists.</string>
+    <string name="pin_add">Pin to profile</string>
+    <string name="pin_remove">Unpin</string>
+    <string name="pin_badge">Pinned</string>
+    <string name="pin_done">Pinned to your profile</string>
+    <string name="pin_removed">Unpinned</string>
+    <string name="pin_limit">You can pin up to 3 videos. Unpin one first.</string>
 </resources>

@@ -1,5 +1,9 @@
 package com.flicko.app.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import com.flicko.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -73,7 +77,7 @@ fun SimpleTopBar(
 
 /** ช่องคลิปในตาราง 3 คอลัมน์ (อัตราส่วน 3:4) */
 @Composable
-fun VideoGridCell(video: Video, onClick: () -> Unit) {
+fun VideoGridCell(video: Video, showPin: Boolean = false, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -82,6 +86,20 @@ fun VideoGridCell(video: Video, onClick: () -> Unit) {
             .clickable(onClick = onClick),
     ) {
         ThumbnailImage(source = video.thumbnail, modifier = Modifier.fillMaxSize())
+        if (showPin) {
+            Text(
+                text = stringResource(R.string.pin_badge),
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(FlickoColors.Brand)
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+            )
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier

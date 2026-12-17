@@ -256,3 +256,9 @@
 "privacy.showFollowing" = "Show my following list";
 "privacy.showFollowers" = "Show my followers list";
 "privacy.note" = "When off, others still see the numbers but not the names. You can always see your own lists.";
+"pin.add" = "Pin to profile";
+"pin.remove" = "Unpin";
+"pin.badge" = "Pinned";
+"pin.done" = "Pinned to your profile";
+"pin.removed" = "Unpinned";
+"pin.limit" = "You can pin up to 3 videos. Unpin one first.";

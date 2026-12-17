@@ -119,6 +119,10 @@ struct Video: Identifiable, Codable, Equatable, Hashable {
     var authorAvatarHue: Double
     var authorAvatarURL: String?
     var authorIsVerified: Bool
+    /// กลุ่มเสียง: เสียงต้นฉบับ = id ของคลิปนั้น / ใช้เสียงคนอื่น = id ของคลิปต้นฉบับ
+    var soundID: String? = nil
+    /// ปักหมุดไว้บนโปรไฟล์ (สูงสุด 3 คลิป)
+    var pinnedAt: Date? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, caption
@@ -142,6 +146,8 @@ struct Video: Identifiable, Codable, Equatable, Hashable {
         case authorAvatarHue = "author_avatar_hue"
         case authorAvatarURL = "author_avatar_url"
         case authorIsVerified = "author_is_verified"
+        case soundID = "sound_id"
+        case pinnedAt = "pinned_at"
     }
 
     init(from decoder: Decoder) throws {
@@ -168,6 +174,13 @@ struct Video: Identifiable, Codable, Equatable, Hashable {
         authorAvatarHue = try c.decodeIfPresent(Double.self, forKey: .authorAvatarHue) ?? 0.6
         authorAvatarURL = try c.decodeIfPresent(String.self, forKey: .authorAvatarURL)
         authorIsVerified = try c.decodeIfPresent(Bool.self, forKey: .authorIsVerified) ?? false
+        soundID = try c.decodeIfPresent(String.self, forKey: .soundID)
+        pinnedAt = try c.decodeIfPresent(Date.self, forKey: .pinnedAt)
+    }
+
+    /// รหัสกลุ่มเสียง (คลิปเก่าที่ยังไม่มี sound_id = เสียงของตัวเอง)
+    var soundKey: String {
+        soundID ?? id
     }
 
     var soundDisplayTitle: String {

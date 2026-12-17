@@ -71,6 +71,10 @@ data class Video(
     val authorAvatarHue: Float,
     val authorAvatarUrl: String? = null,
     val authorIsVerified: Boolean,
+    /** กลุ่มเสียง: เสียงต้นฉบับ = id ของคลิปนั้น / ใช้เสียงคนอื่น = id ของคลิปต้นฉบับ */
+    val soundId: String? = null,
+    /** ปักหมุดไว้บนโปรไฟล์ (0 = ไม่ได้ปัก) */
+    val pinnedAtMillis: Long = 0L,
 ) {
     val soundDisplayTitle: String
         get() = if (soundArtist.isEmpty()) soundTitle else "$soundTitle · $soundArtist"
@@ -85,6 +89,10 @@ data class Video(
             isVerified = authorIsVerified,
             followedByMe = followingAuthor,
         )
+
+    /** รหัสกลุ่มเสียง (คลิปเก่าที่ยังไม่มี sound_id = เสียงของตัวเอง) */
+    val soundKey: String get() = soundId ?: id
+    val isPinned: Boolean get() = pinnedAtMillis > 0L
 
     companion object {
         fun fromJson(json: JSONObject): Video = Video(
@@ -110,6 +118,8 @@ data class Video(
             authorAvatarHue = json.optDouble("author_avatar_hue", 0.6).toFloat(),
             authorAvatarUrl = json.optStringOrNull("author_avatar_url"),
             authorIsVerified = json.optBoolean("author_is_verified", false),
+            soundId = json.optStringOrNull("sound_id"),
+            pinnedAtMillis = json.optStringOrNull("pinned_at")?.let { parseTime(it) } ?: 0L,
         )
     }
 }

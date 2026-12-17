@@ -255,3 +255,9 @@ privacy.title	Privacy	ความเป็นส่วนตัว
 privacy.showFollowing	Show my following list	ให้คนอื่นดูรายชื่อที่ฉันติดตาม
 privacy.showFollowers	Show my followers list	ให้คนอื่นดูรายชื่อผู้ติดตามของฉัน
 privacy.note	When off, others still see the numbers but not the names. You can always see your own lists.	ถ้าปิด คนอื่นยังเห็นตัวเลข แต่ไม่เห็นรายชื่อ ส่วนคุณดูของตัวเองได้เสมอ
+pin.add	Pin to profile	ปักหมุดบนโปรไฟล์
+pin.remove	Unpin	เลิกปักหมุด
+pin.badge	Pinned	ปักหมุด
+pin.done	Pinned to your profile	ปักหมุดบนโปรไฟล์แล้ว
+pin.removed	Unpinned	เลิกปักหมุดแล้ว
+pin.limit	You can pin up to 3 videos. Unpin one first.	ปักหมุดได้สูงสุด 3 คลิป เลิกปักหมุดคลิปอื่นก่อน

@@ -26,6 +26,7 @@ struct RemixChoice: Identifiable, Equatable {
     let soundTitle: String
     let soundArtist: String
     let soundHue: Double
+    var soundID: String? = nil
 
     var id: String { kind.rawValue + "|" + sourceURL.absoluteString }
 
@@ -38,7 +39,7 @@ struct RemixChoice: Identifiable, Equatable {
 
     var sound: SoundChoice? {
         guard kind == .duet else { return nil }
-        return SoundChoice(title: soundTitle, artist: soundArtist, hue: soundHue, sourceURL: sourceURL)
+        return SoundChoice(title: soundTitle, artist: soundArtist, hue: soundHue, sourceURL: sourceURL, soundID: soundID)
     }
 }
 

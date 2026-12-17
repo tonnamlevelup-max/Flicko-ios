@@ -161,7 +161,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
                 followOverride.remove(userId)
             }
             val list = videos(
-                client.select("video_feed", listOf("select" to "*", Q.eq("author_id", userId), "order" to "created_at.desc")),
+                client.select("video_feed", listOf("select" to "*", Q.eq("author_id", userId), "order" to "pinned_at.desc.nullslast,created_at.desc")),
             )
             ingest(list)
             profileVideoIds[userId] = list.map { it.id }
@@ -329,6 +329,32 @@ class AppStore(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ---------- Pins ----------
+
+    /** ปักหมุด / เลิกปักหมุดคลิปของตัวเอง (สูงสุด 3) */
+    suspend fun setPinned(videoId: String, pinned: Boolean) {
+        val client = api ?: return
+        try {
+            client.rpc("set_pinned", JSONObject().put("p_video", videoId).put("p_pinned", pinned))
+            videosById[videoId]?.let {
+                videosById[videoId] = it.copy(pinnedAtMillis = if (pinned) System.currentTimeMillis() else 0L)
+            }
+            resortProfile(myId)
+            toastRes = if (pinned) R.string.pin_done else R.string.pin_removed
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            toastRes = if (e.message.orEmpty().contains("FLICKO_PIN_LIMIT", ignoreCase = true)) R.string.pin_limit else AuthService.errorResFor(e)
+        }
+    }
+
+    /** เรียงคลิปในโปรไฟล์: ที่ปักหมุด (ล่าสุดก่อน) แล้วตามด้วยคลิปใหม่สุด */
+    private fun resortProfile(userId: String) {
+        val list = profileVideoIds[userId].orEmpty().mapNotNull { videosById[it] }
+        profileVideoIds[userId] = list
+            .sortedWith(compareByDescending<Video> { it.pinnedAtMillis }.thenByDescending { it.createdAtMillis })
+            .map { it.id }
+    }
+
     // ---------- Follow lists ----------
 
     /** รายชื่อ kind = "followers" | "following" (Hidden = เจ้าของปิดไว้) */
@@ -433,6 +459,8 @@ class AppStore(application: Application) : AndroidViewModel(application) {
     val likedVideos: List<Video> get() = likedIds.mapNotNull { videosById[it] }
 
     val savedVideos: List<Video> get() = savedIds.mapNotNull { videosById[it] }
+
+    fun video(id: String): Video? = videosById[id]
 
     fun videosOf(userId: String): List<Video> = profileVideoIds[userId].orEmpty().mapNotNull { videosById[it] }
 
@@ -614,6 +642,8 @@ class AppStore(application: Application) : AndroidViewModel(application) {
             put("sound_artist", sound?.artist ?: me.username)
             put("sound_hue", sound?.hue?.toDouble() ?: Math.random())
             coverUrl?.let { put("thumbnail_url", it) }
+            // เซิร์ฟเวอร์ใช้ชื่อเพลงของต้นฉบับให้เอง
+            sound?.soundId?.let { put("sound_id", it) }
         }
         try {
             client.insert("videos", row)
@@ -785,7 +815,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
     }
 
     /** คลิปทั้งหมดที่ใช้เพลง/เสียงเดียวกัน */
-    suspend fun videosWithSound(title: String, artist: String): List<Video> {
+    suspend fun videosWithSound(soundId: String): List<Video> {
         val client = api ?: return emptyList()
         return try {
             val found = videos(
@@ -793,8 +823,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
                     "video_feed",
                     listOf(
                         "select" to "*",
-                        "sound_title" to "eq.$title",
-                        "sound_artist" to "eq.$artist",
+                        Q.eq("sound_id", soundId),
                         "order" to "view_count.desc",
                         "limit" to "90",
                     ),

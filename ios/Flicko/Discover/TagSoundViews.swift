@@ -3,22 +3,22 @@ import SwiftUI
 /// หน้าที่เปิดได้จากแคปชัน/ชื่อเพลงในฟีด และจากหน้าค้นหา
 enum FeedRoute: Hashable, Identifiable {
     case tag(String)
-    case sound(title: String, artist: String, hue: Double)
+    case sound(id: String, title: String, artist: String, hue: Double)
     case follows(userID: String, kind: FollowListKind)
 
     var id: String {
         switch self {
         case .tag(let tag):
             return "tag:" + tag
-        case .sound(let title, let artist, _):
-            return "sound:" + title + "|" + artist
+        case .sound(let soundID, _, _, _):
+            return "sound:" + soundID
         case .follows(let userID, let kind):
             return "follows:" + userID + "|" + kind.rawValue
         }
     }
 
     static func soundRoute(for video: Video) -> FeedRoute {
-        .sound(title: video.soundTitle, artist: video.soundArtist, hue: video.soundHue)
+        .sound(id: video.soundKey, title: video.soundTitle, artist: video.soundArtist, hue: video.soundHue)
     }
 }
 
@@ -41,8 +41,8 @@ struct FeedRouteView: View {
         switch route {
         case .tag(let tag):
             TagView(tag: tag)
-        case .sound(let title, let artist, let hue):
-            SoundView(title: title, artist: artist, hue: hue)
+        case .sound(let soundID, let title, let artist, let hue):
+            SoundView(soundID: soundID, title: title, artist: artist, hue: hue)
         case .follows(let userID, let kind):
             FollowListView(userID: userID, kind: kind)
         }
@@ -127,6 +127,7 @@ struct TagView: View {
 
 /// หน้ารวมคลิปที่ใช้เพลง/เสียงเดียวกัน
 struct SoundView: View {
+    let soundID: String
     let title: String
     let artist: String
     let hue: Double
@@ -148,9 +149,9 @@ struct SoundView: View {
         .background(Theme.background)
         .navigationTitle(loc.t("sound.title"))
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: title + "|" + artist) {
+        .task(id: soundID) {
             isLoading = videos.isEmpty
-            videos = await store.videos(withSoundTitle: title, artist: artist)
+            videos = await store.videos(withSoundID: soundID)
             isLoading = false
         }
         .fullScreenCover(item: $feedLaunch) { launch in
@@ -191,7 +192,7 @@ struct SoundView: View {
                     .foregroundStyle(Theme.textSecondary)
                 if let source = soundSourceURL {
                     Button {
-                        useSound = SoundChoice(title: title, artist: artist, hue: hue, sourceURL: source)
+                        useSound = SoundChoice(title: title, artist: artist, hue: hue, sourceURL: source, soundID: soundID)
                     } label: {
                         Label(loc.t("sound.use"), systemImage: "video.badge.plus")
                             .font(.system(size: 14, weight: .semibold))
@@ -210,12 +211,13 @@ struct SoundView: View {
     }
 
     /// คลิปที่เก่าที่สุดของเสียงนี้ = ต้นฉบับ (ใช้เป็นแหล่งเสียง)
+    /// คลิปต้นฉบับของเสียงนี้ (ไม่มีแล้ว = คลิปที่เก่าที่สุดที่ใช้เสียงนี้)
     private var soundSourceURL: URL? {
-        let candidates: [Video] = videos
-            .filter { $0.videoURL.hasPrefix("http") }
-            .sorted { $0.createdAt < $1.createdAt }
-        guard let first = candidates.first else { return nil }
-        return URL(string: first.videoURL)
+        let playable: [Video] = videos.filter { $0.videoURL.hasPrefix("http") }
+        let original: Video? = playable.first { $0.id == soundID }
+            ?? playable.sorted { $0.createdAt < $1.createdAt }.first
+        guard let source = original else { return nil }
+        return URL(string: source.videoURL)
     }
 
     @ViewBuilder

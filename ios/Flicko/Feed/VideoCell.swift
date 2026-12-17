@@ -63,7 +63,8 @@ struct VideoCell: View {
             username: username,
             soundTitle: video.soundTitle,
             soundArtist: video.soundArtist,
-            soundHue: video.soundHue
+            soundHue: video.soundHue,
+            soundID: video.soundKey
         )
         showOptions = false
         Task {

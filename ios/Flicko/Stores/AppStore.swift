@@ -132,7 +132,7 @@ final class AppStore: ObservableObject {
                 followOverride[userID] = nil
             }
             let videos: [Video] = try await api.select("video_feed", [
-                AppStore.feedSelect, Q.eq("author_id", userID), Q.item("order", "created_at.desc")
+                AppStore.feedSelect, Q.eq("author_id", userID), Q.item("order", "pinned_at.desc.nullslast,created_at.desc")
             ])
             ingest(videos)
             profileVideoIDs[userID] = videos.map { $0.id }
@@ -306,6 +306,44 @@ final class AppStore: ObservableObject {
             video.viewCount += 1
             videosByID[videoID] = video
         }
+    }
+
+    // MARK: - Pins
+
+    var pinnedCount: Int {
+        (profileVideoIDs[myID] ?? []).compactMap { videosByID[$0] }.filter { $0.pinnedAt != nil }.count
+    }
+
+    /// ปักหมุด / เลิกปักหมุดคลิปของตัวเอง (สูงสุด 3)
+    func setPinned(_ videoID: String, pinned: Bool) async {
+        do {
+            try await api.rpc("set_pinned", body: JSONBody.make(["p_video": videoID, "p_pinned": pinned]))
+            if var video = videosByID[videoID] {
+                video.pinnedAt = pinned ? Date() : nil
+                videosByID[videoID] = video
+            }
+            resortProfile(myID)
+            toastKey = pinned ? "pin.done" : "pin.removed"
+        } catch let error as APIError {
+            toastKey = error.serverMessage.lowercased().contains("flicko_pin_limit") ? "pin.limit" : AuthService.errorKey(for: error)
+        } catch {
+            toastKey = "error.generic"
+        }
+    }
+
+    /// เรียงคลิปในโปรไฟล์: ที่ปักหมุด (ล่าสุดก่อน) แล้วตามด้วยคลิปใหม่สุด
+    private func resortProfile(_ userID: String) {
+        guard let ids = profileVideoIDs[userID] else { return }
+        let list: [Video] = ids.compactMap { videosByID[$0] }
+        let sorted: [Video] = list.sorted { lhs, rhs in
+            switch (lhs.pinnedAt, rhs.pinnedAt) {
+            case let (left?, right?): return left > right
+            case (.some, .none): return true
+            case (.none, .some): return false
+            case (.none, .none): return lhs.createdAt > rhs.createdAt
+            }
+        }
+        profileVideoIDs[userID] = sorted.map { $0.id }
     }
 
     // MARK: - Follow lists
@@ -628,6 +666,10 @@ final class AppStore: ObservableObject {
         if let coverURL = coverURL {
             row["thumbnail_url"] = coverURL
         }
+        if let soundID = sound?.soundID {
+            // เซิร์ฟเวอร์ใช้ชื่อเพลงของต้นฉบับให้เอง
+            row["sound_id"] = soundID
+        }
         do {
             try await api.insert("videos", body: JSONBody.make(row))
         } catch {
@@ -793,12 +835,11 @@ final class AppStore: ObservableObject {
     }
 
     /// คลิปทั้งหมดที่ใช้เพลง/เสียงเดียวกัน
-    func videos(withSoundTitle title: String, artist: String) async -> [Video] {
+    func videos(withSoundID soundID: String) async -> [Video] {
         do {
             let found: [Video] = try await api.select("video_feed", [
                 AppStore.feedSelect,
-                Q.item("sound_title", "eq." + title),
-                Q.item("sound_artist", "eq." + artist),
+                Q.eq("sound_id", soundID),
                 Q.item("order", "view_count.desc"), Q.item("limit", "90")
             ])
             ingest(found)

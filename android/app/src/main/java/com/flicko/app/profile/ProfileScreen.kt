@@ -223,7 +223,7 @@ fun ProfileScreen(
                 }
             } else {
                 items(gridVideos, key = { it.id }) { video ->
-                    VideoGridCell(video = video) {
+                    VideoGridCell(video = video, showPin = tab == ProfileTab.Videos && video.isPinned) {
                         onOpenFeed(gridVideos, gridVideos.indexOf(video))
                     }
                 }

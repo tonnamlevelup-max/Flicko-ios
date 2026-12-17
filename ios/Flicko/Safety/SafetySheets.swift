@@ -44,6 +44,13 @@ struct VideoOptionsSheet: View {
                     }
                 }
                 if isMine {
+                    let pinned: Bool = store.video(video.id)?.pinnedAt != nil
+                    row(icon: pinned ? "pin.slash" : "pin", key: pinned ? "pin.remove" : "pin.add", destructive: false) {
+                        Task {
+                            await store.setPinned(video.id, pinned: !pinned)
+                            dismiss()
+                        }
+                    }
                     row(icon: "trash", key: "safety.delete", destructive: true) {
                         confirmDelete = true
                     }

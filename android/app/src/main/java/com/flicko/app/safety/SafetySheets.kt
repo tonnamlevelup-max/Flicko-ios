@@ -1,5 +1,6 @@
 package com.flicko.app.safety
 
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -104,6 +105,16 @@ fun VideoOptionsSheet(video: Video, onDismiss: () -> Unit, onRemix: ((RemixChoic
                     OptionRow(Icons.Outlined.ContentCut, stringResource(R.string.remix_stitch)) { onRemix(RemixChoice.Kind.Stitch) }
                 }
                 if (isMine) {
+                    val pinned = store.video(video.id)?.isPinned ?: video.isPinned
+                    OptionRow(
+                        Icons.Outlined.PushPin,
+                        stringResource(if (pinned) R.string.pin_remove else R.string.pin_add),
+                    ) {
+                        scope.launch {
+                            store.setPinned(video.id, !pinned)
+                            onDismiss()
+                        }
+                    }
                     OptionRow(Icons.Outlined.Delete, stringResource(R.string.safety_delete), destructive = true) { confirmDelete = true }
                 } else {
                     OptionRow(Icons.Outlined.Flag, stringResource(R.string.safety_report)) { report = true }

@@ -51,11 +51,11 @@ import com.flicko.app.ui.VideoGridCell
 /** ลิงก์จากฟีด/หน้าค้นหาไปหน้าแฮชแท็กหรือเพลง */
 sealed interface FeedLink {
     data class Tag(val tag: String) : FeedLink
-    data class Sound(val title: String, val artist: String, val hue: Float) : FeedLink
+    data class Sound(val id: String, val title: String, val artist: String, val hue: Float) : FeedLink
     data class Remix(val choice: com.flicko.app.create.RemixChoice) : FeedLink
 
     companion object {
-        fun sound(video: Video): FeedLink = Sound(video.soundTitle, video.soundArtist, video.soundHue)
+        fun sound(video: Video): FeedLink = Sound(video.soundKey, video.soundTitle, video.soundArtist, video.soundHue)
     }
 }
 
@@ -91,15 +91,13 @@ fun SoundScreen(
 ) {
     val store = LocalAppStore.current
     var videos by remember { mutableStateOf<List<Video>?>(null) }
-    LaunchedEffect(link) { videos = store.videosWithSound(link.title, link.artist) }
-    // คลิปที่เก่าที่สุดของเสียงนี้ = ต้นฉบับ (ใช้เป็นแหล่งเสียง)
-    val sourceUrl = videos.orEmpty()
-        .filter { it.videoUrl.startsWith("http") }
-        .minByOrNull { it.createdAtMillis }
-        ?.videoUrl
+    LaunchedEffect(link) { videos = store.videosWithSound(link.id) }
+    // คลิปต้นฉบับของเสียงนี้ (ไม่มีแล้ว = คลิปที่เก่าที่สุดที่ใช้เสียงนี้)
+    val playable = videos.orEmpty().filter { it.videoUrl.startsWith("http") }
+    val sourceUrl = (playable.firstOrNull { it.id == link.id } ?: playable.minByOrNull { it.createdAtMillis })?.videoUrl
     CollectionScreen(
         action = sourceUrl?.let { url ->
-            stringResource(R.string.sound_use) to { onUseSound(SoundChoice(link.title, link.artist, link.hue, url)) }
+            stringResource(R.string.sound_use) to { onUseSound(SoundChoice(link.title, link.artist, link.hue, url, link.id)) }
         },
         title = stringResource(R.string.sound_title),
         heading = link.title,

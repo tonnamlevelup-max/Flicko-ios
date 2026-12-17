@@ -329,7 +329,7 @@ struct ProfileView: View {
             .padding(.top, 56)
             .padding(.horizontal, 32)
         } else {
-            VideoGrid(videos: items) { video in
+            VideoGrid(videos: items, showPins: tab == .videos) { video in
                 feedLaunch = FeedLaunch(videos: items, startID: video.id)
             }
             .padding(.top, 2)
@@ -408,6 +408,8 @@ struct SecondaryButtonLabel: View {
 /// ตารางคลิป 3 คอลัมน์
 struct VideoGrid: View {
     let videos: [Video]
+    /// แสดงป้าย "ปักหมุด" (เฉพาะแท็บคลิปในโปรไฟล์)
+    var showPins: Bool = false
     let onSelect: (Video) -> Void
 
     private var columns: [GridItem] {
@@ -421,7 +423,7 @@ struct VideoGrid: View {
                 Button {
                     onSelect(video)
                 } label: {
-                    VideoGridCell(video: video)
+                    VideoGridCell(video: video, showPin: showPins && video.pinnedAt != nil)
                 }
                 .buttonStyle(.plain)
             }
@@ -431,10 +433,24 @@ struct VideoGrid: View {
 
 struct VideoGridCell: View {
     let video: Video
+    var showPin: Bool = false
+
+    @EnvironmentObject private var loc: Localizer
 
     var body: some View {
         FillImage(name: video.thumbnailName)
             .aspectRatio(3.0 / 4.0, contentMode: .fit)
+            .overlay(alignment: .topLeading) {
+                if showPin {
+                    Text(loc.t("pin.badge"))
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(RoundedRectangle(cornerRadius: 4).fill(Theme.brand))
+                        .padding(6)
+                }
+            }
             .overlay(alignment: .bottomLeading) {
                 HStack(spacing: 3) {
                     Image(systemName: "play")

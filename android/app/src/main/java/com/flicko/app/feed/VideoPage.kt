@@ -250,6 +250,7 @@ private fun VideoPageContent(
                             soundTitle = video.soundTitle,
                             soundArtist = video.soundArtist,
                             soundHue = video.soundHue,
+                            soundId = video.soundKey,
                         ),
                     ),
                 )

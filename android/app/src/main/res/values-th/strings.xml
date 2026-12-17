@@ -257,4 +257,10 @@
     <string name="privacy_showFollowing">ให้คนอื่นดูรายชื่อที่ฉันติดตาม</string>
     <string name="privacy_showFollowers">ให้คนอื่นดูรายชื่อผู้ติดตามของฉัน</string>
     <string name="privacy_note">ถ้าปิด คนอื่นยังเห็นตัวเลข แต่ไม่เห็นรายชื่อ ส่วนคุณดูของตัวเองได้เสมอ</string>
+    <string name="pin_add">ปักหมุดบนโปรไฟล์</string>
+    <string name="pin_remove">เลิกปักหมุด</string>
+    <string name="pin_badge">ปักหมุด</string>
+    <string name="pin_done">ปักหมุดบนโปรไฟล์แล้ว</string>
+    <string name="pin_removed">เลิกปักหมุดแล้ว</string>
+    <string name="pin_limit">ปักหมุดได้สูงสุด 3 คลิป เลิกปักหมุดคลิปอื่นก่อน</string>
 </resources>

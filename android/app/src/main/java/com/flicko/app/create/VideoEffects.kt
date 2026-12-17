@@ -66,7 +66,14 @@ data class EditStyle(
 }
 
 /** เสียงที่เลือกจากหน้าเพลง ("ใช้เสียงนี้") */
-data class SoundChoice(val title: String, val artist: String, val hue: Float, val sourceUrl: String) {
+data class SoundChoice(
+    val title: String,
+    val artist: String,
+    val hue: Float,
+    val sourceUrl: String,
+    /** กลุ่มเสียงของต้นฉบับ (คลิปใหม่จะไปอยู่หน้าเพลงเดียวกัน) */
+    val soundId: String? = null,
+) {
     val displayTitle: String get() = if (artist.isEmpty()) title else "$title · $artist"
 }
 
@@ -195,13 +202,14 @@ data class RemixChoice(
     val soundTitle: String,
     val soundArtist: String,
     val soundHue: Float,
+    val soundId: String? = null,
 ) {
     enum class Kind { Duet, Stitch }
 
     val defaultCaption: String get() = "#" + kind.name.lowercase() + " @" + username + " "
 
     /** Duet ใช้เสียงต้นฉบับ (คลิปไปอยู่ในหน้าเพลงเดียวกัน) */
-    val sound: SoundChoice? get() = if (kind == Kind.Duet) SoundChoice(soundTitle, soundArtist, soundHue, sourceUrl) else null
+    val sound: SoundChoice? get() = if (kind == Kind.Duet) SoundChoice(soundTitle, soundArtist, soundHue, sourceUrl, soundId) else null
 
     companion object {
         /** ช่วงแรกของต้นฉบับที่ใช้ใน Stitch */

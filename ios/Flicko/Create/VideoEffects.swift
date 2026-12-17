@@ -177,8 +177,10 @@ struct SoundChoice: Identifiable, Equatable {
     let hue: Double
     /// คลิปต้นฉบับที่จะดึงเสียงมาใช้
     let sourceURL: URL
+    /// กลุ่มเสียงของต้นฉบับ (คลิปใหม่จะไปอยู่หน้าเพลงเดียวกัน)
+    var soundID: String? = nil
 
-    var id: String { title + "|" + artist }
+    var id: String { soundID ?? (title + "|" + artist) }
 
     var displayTitle: String {
         artist.isEmpty ? title : title + " · " + artist
