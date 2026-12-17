@@ -65,6 +65,10 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build | tee build.log | grep -E "error:|warning: .*(MainActor|Sendable)|BUILD (SUCCEEDED|FAILED)" || true
           test -d build/Build/Products/Release-iphoneos/Flicko.app
+          # เพลงในคลังต้องติดมากับแอปครบ 6 เพลง
+          count=$(ls build/Build/Products/Release-iphoneos/Flicko.app | grep -c '^music_.*\.m4a$' || true)
+          echo "Bundled music tracks: $count"
+          test "$count" -eq 6
 
       - name: Package IPA
         working-directory: ios
