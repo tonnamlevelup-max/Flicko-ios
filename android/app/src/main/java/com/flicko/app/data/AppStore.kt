@@ -10,6 +10,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.flicko.app.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -121,6 +122,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
             likeOverride.clear()
             saveOverride.clear()
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             feedErrorRes = AuthService.errorResFor(e)
         } finally {
             isLoadingFeed = false
@@ -141,6 +143,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
             rows.forEach { users[it.id] = it }
             suggestedIds = rows.map { it.id }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             // ไม่สำคัญ หน้าค้นหาจะว่างไปก่อน
         }
     }
@@ -158,6 +161,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
             ingest(list)
             profileVideoIds[userId] = list.map { it.id }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             toastRes = AuthService.errorResFor(e)
         }
     }
@@ -171,6 +175,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
             likedIds = liked.map { it.id }
             savedIds = saved.map { it.id }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             // แสดงเท่าที่มี
         }
     }
@@ -223,6 +228,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
                     client.delete("follows", listOf(Q.eq("follower_id", myId), Q.eq("followee_id", userId)))
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 followOverride[userId] = !newValue
                 toastRes = R.string.error_actionFailed
             }
@@ -245,6 +251,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
             users[myId] = me.copy(displayName = displayName, username = username.lowercase(), bio = bio, avatarHue = avatarHue)
             null
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             AuthService.errorResFor(e)
         }
     }
@@ -286,6 +293,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
                     client.delete("likes", listOf(Q.eq("user_id", myId), Q.eq("video_id", videoId)))
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 likeOverride[videoId] = !liked
                 toastRes = R.string.error_actionFailed
             }
@@ -312,6 +320,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
                     client.delete("saves", listOf(Q.eq("user_id", myId), Q.eq("video_id", videoId)))
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 saveOverride[videoId] = !saved
                 toastRes = R.string.error_actionFailed
             }
@@ -332,6 +341,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
             commentsByVideo[videoId] = rows
             videosById[videoId]?.let { videosById[videoId] = it.copy(commentCount = rows.size) }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             toastRes = AuthService.errorResFor(e)
         }
     }
@@ -363,6 +373,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
             loadComments(videoId)
             true
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             toastRes = R.string.error_actionFailed
             false
         }
@@ -392,6 +403,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
                     client.delete("comment_likes", listOf(Q.eq("user_id", myId), Q.eq("comment_id", commentId)))
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 commentLikeOverride[commentId] = !liked
                 toastRes = R.string.error_actionFailed
             }
@@ -435,6 +447,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
         try {
             client.insert("videos", row)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             client.removeObjects("videos", listOf(videoPath, coverPath))
             throw e
         }
@@ -454,6 +467,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
         toastRes = R.string.safety_deleted
         true
     } catch (e: Exception) {
+        if (e is CancellationException) throw e
         toastRes = R.string.error_actionFailed
         false
     }
@@ -472,6 +486,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
         toastRes = R.string.safety_reportThanks
         true
     } catch (e: Exception) {
+        if (e is CancellationException) throw e
         toastRes = R.string.error_actionFailed
         false
     }
@@ -482,6 +497,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
             requireApi().insert("hidden_videos", JSONObject().put("video_id", videoId))
             toastRes = R.string.safety_hidden
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             toastRes = R.string.error_actionFailed
         }
     }
@@ -509,6 +525,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
             refreshFeeds()
             true
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             toastRes = R.string.error_actionFailed
             false
         }
@@ -569,6 +586,7 @@ class AppStore(application: Application) : AndroidViewModel(application) {
             )
             ingest(foundVideos)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             toastRes = R.string.error_network
         }
         return SearchResults(foundUsers, hashtagStats().filter { it.tag.contains(safe) }, foundVideos)

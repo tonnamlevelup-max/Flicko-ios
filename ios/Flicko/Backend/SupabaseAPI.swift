@@ -414,6 +414,11 @@ actor SupabaseAPI {
         let response: URLResponse
         do {
             (data, response) = try await urlSession.data(for: request)
+        } catch let error as URLError where error.code == .cancelled {
+            // หน้าจอปิด/เปลี่ยนก่อนโหลดเสร็จ (SwiftUI ยกเลิก task) ไม่ใช่ปัญหาเน็ต
+            throw APIError.cancelled
+        } catch is CancellationError {
+            throw APIError.cancelled
         } catch {
             throw APIError.network(error.localizedDescription)
         }

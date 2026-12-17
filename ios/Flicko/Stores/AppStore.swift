@@ -95,7 +95,9 @@ final class AppStore: ObservableObject {
             likeOverride = [:]
             saveOverride = [:]
         } catch let error as APIError {
-            feedErrorKey = AuthService.errorKey(for: error)
+            if error != .cancelled {
+                feedErrorKey = AuthService.errorKey(for: error)
+            }
         } catch {
             feedErrorKey = "error.generic"
         }
@@ -130,9 +132,13 @@ final class AppStore: ObservableObject {
             ingest(videos)
             profileVideoIDs[userID] = videos.map { $0.id }
         } catch let error as APIError {
-            toastKey = AuthService.errorKey(for: error)
+            if error != .cancelled {
+                toastKey = AuthService.errorKey(for: error)
+            }
         } catch {
-            toastKey = "error.generic"
+            if !(error is CancellationError) {
+                toastKey = "error.generic"
+            }
         }
     }
 
@@ -347,9 +353,13 @@ final class AppStore: ObservableObject {
                 videosByID[videoID] = video
             }
         } catch let error as APIError {
-            toastKey = AuthService.errorKey(for: error)
+            if error != .cancelled {
+                toastKey = AuthService.errorKey(for: error)
+            }
         } catch {
-            toastKey = "error.generic"
+            if !(error is CancellationError) {
+                toastKey = "error.generic"
+            }
         }
     }
 
@@ -632,8 +642,12 @@ final class AppStore: ObservableObject {
             ])
             ingest(foundVideos)
             results.videos = foundVideos
+        } catch let error as APIError {
+            if error != .cancelled {
+                toastKey = AuthService.errorKey(for: error)
+            }
         } catch {
-            toastKey = "error.network"
+            // ยกเลิกเพราะพิมพ์ต่อ: ไม่ต้องแจ้ง
         }
         results.hashtags = hashtagStats().filter { $0.tag.contains(safe) }
         return results
