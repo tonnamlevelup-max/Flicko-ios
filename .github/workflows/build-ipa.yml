@@ -2,6 +2,7 @@ name: Build IPA (unsigned)
 
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     branches: [main]
     paths:

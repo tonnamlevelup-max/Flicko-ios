@@ -2,6 +2,7 @@ name: Build APK
 
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -44,6 +45,14 @@ jobs:
           CODE=$(grep -E 'versionCode\s*=' app/build.gradle.kts | head -1 | sed -E 's/[^0-9]*([0-9]+).*/\1/')
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
+
+      # ใช้กุญแจเซ็น debug ตัวเดิมทุกครั้ง → ติดตั้งเวอร์ชันใหม่ทับได้เลยไม่ต้องลบแอป (ข้อมูลในแอปไม่หาย)
+      # GitHub ลบ cache ที่ไม่ได้ใช้เกิน 7 วัน ถ้าโดนลบจะได้กุญแจใหม่ ต้องลบแอปแล้วลงใหม่ 1 ครั้ง
+      - name: Reuse the same debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: flicko-debug-keystore-v1
 
       - name: Build debug APK
         working-directory: android
