@@ -57,7 +57,9 @@ final class RealtimeClient {
             ["event": "INSERT", "schema": "public", "table": "messages", "filter": "recipient_id=eq.\(userID)"],
             ["event": "INSERT", "schema": "public", "table": "notifications", "filter": "recipient_id=eq.\(userID)"],
             // อีกฝั่งกดอีโมจิให้ข้อความที่เราส่ง
-            ["event": "UPDATE", "schema": "public", "table": "messages", "filter": "sender_id=eq.\(userID)"]
+            ["event": "UPDATE", "schema": "public", "table": "messages", "filter": "sender_id=eq.\(userID)"],
+            // แชตกลุ่ม: เซิร์ฟเวอร์กรองตามสิทธิ์ (RLS) ส่งมาเฉพาะกลุ่มที่เราอยู่
+            ["event": "INSERT", "schema": "public", "table": "group_messages"]
         ]
         let joinRef: String = nextRef()
         try await send(task, [

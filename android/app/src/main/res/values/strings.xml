@@ -282,4 +282,48 @@
     <string name="share_unavailable">This video isn\'t available</string>
     <string name="follow_search">Search</string>
     <string name="follow_noResults">No matches</string>
+    <string name="nickname_customize">Customize name</string>
+    <string name="nickname_title">Customize name</string>
+    <string name="nickname_body" formatted="true">Only you can see the name you set for %1$s</string>
+    <string name="nickname_placeholder">Nickname</string>
+    <string name="nickname_save">Save</string>
+    <string name="nickname_reset">Reset to original name</string>
+    <string name="nickname_saved">Nickname saved</string>
+    <string name="nickname_cleared">Using the original name</string>
+    <string name="music_title">Music</string>
+    <string name="music_add">No music added</string>
+    <string name="music_browse">Add music</string>
+    <string name="music_change">Change</string>
+    <string name="music_remove">Remove music</string>
+    <string name="music_use">Use</string>
+    <string name="music_preview">Play preview</string>
+    <string name="music_pause">Pause preview</string>
+    <string name="music_footer">Original tracks made by Flicko Studio. Free to use in your videos.</string>
+    <string name="drafts_save">Save draft</string>
+    <string name="drafts_saving">Saving draft…</string>
+    <string name="drafts_saved">Saved to drafts</string>
+    <string name="drafts_saveFailed">Couldn\'t save the draft</string>
+    <string name="drafts_title">Drafts</string>
+    <string name="drafts_entry" formatted="true">Drafts (%1$s)</string>
+    <string name="drafts_empty">No drafts</string>
+    <string name="drafts_hint">Drafts are saved only on this device</string>
+    <string name="drafts_delete">Delete draft</string>
+    <string name="drafts_deleteConfirm">Delete this draft? This can\'t be undone.</string>
+    <string name="group_new">New group</string>
+    <string name="group_title">Group</string>
+    <string name="group_create">Create</string>
+    <string name="group_namePlaceholder">Group name</string>
+    <string name="group_createFailed">Couldn\'t create the group</string>
+    <string name="group_created">Group created</string>
+    <string name="group_start">Say hi to the group 👋</string>
+    <string name="group_members">Members</string>
+    <string name="group_membersCount" formatted="true">Members (%1$s)</string>
+    <string name="group_addMembers">Add members</string>
+    <string name="group_add">Add</string>
+    <string name="group_added">Members added</string>
+    <string name="group_leave">Leave group</string>
+    <string name="group_leaveConfirm">Leave this group? You won\'t get its messages anymore.</string>
+    <string name="group_left">You left the group</string>
+    <string name="group_you">(you)</string>
+    <string name="group_limit">A group can have up to 31 people</string>
 </resources>

@@ -19,6 +19,8 @@ final class AppStore: ObservableObject {
     @Published private(set) var isLoadingFeed: Bool = false
     @Published private(set) var feedErrorKey: String?
     @Published var toastKey: String?
+    /// ชื่อเล่นที่เราตั้งให้คนอื่น (เห็นแค่เรา) key = user id
+    @Published private(set) var nicknames: [String: String] = [:]
 
     private var likeOverride: [String: Bool] = [:]
     private var saveOverride: [String: Bool] = [:]
@@ -41,11 +43,13 @@ final class AppStore: ObservableObject {
         Task {
             await refreshAll()
             await refreshAdmin()
+            await loadNicknames()
         }
     }
 
     func reset() {
         isAdmin = false
+        nicknames = [:]
         viewedThisSession = [:]
         myID = ""
         users = [:]
@@ -378,6 +382,45 @@ final class AppStore: ObservableObject {
             }
         }
         profileVideoIDs[userID] = sorted.map { $0.id }
+    }
+
+    // MARK: - Nicknames (เห็นคนเดียว)
+
+    func loadNicknames() async {
+        guard let rows: [NicknameRow] = try? await api.select("user_nicknames", [
+            Q.item("select", "target_id,nickname")
+        ]) else { return }
+        var map: [String: String] = [:]
+        for row in rows {
+            map[row.targetID] = row.nickname
+        }
+        nicknames = map
+    }
+
+    func nickname(_ userID: String) -> String? {
+        nicknames[userID]
+    }
+
+    /// ชื่อที่แสดง: ชื่อเล่นที่เราตั้ง > ชื่อที่เขาตั้ง > username
+    func displayName(_ user: UserProfile) -> String {
+        if user.id != myID, let nick = nicknames[user.id] {
+            return nick
+        }
+        return user.shownName
+    }
+
+    /// ตั้ง/ลบชื่อเล่น (ช่องว่าง = ลบ)
+    func setNickname(_ userID: String, _ name: String) async -> Bool {
+        let cleaned: String = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30))
+        do {
+            try await api.rpc("set_nickname", body: JSONBody.make(["p_target": userID, "p_nickname": cleaned]))
+            nicknames[userID] = cleaned.isEmpty ? nil : cleaned
+            toastKey = cleaned.isEmpty ? "nickname.cleared" : "nickname.saved"
+            return true
+        } catch {
+            toastKey = "error.generic"
+            return false
+        }
     }
 
     // MARK: - Follow lists

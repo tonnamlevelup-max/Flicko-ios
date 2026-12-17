@@ -9,6 +9,7 @@ struct FollowListView: View {
     @EnvironmentObject private var loc: Localizer
     @State private var state: FollowListState = .loading
     @State private var query: String = ""
+    @State private var nicknameTarget: UserProfile? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -49,6 +50,7 @@ struct FollowListView: View {
         .background(Theme.background)
         .navigationTitle("@" + (store.user(userID)?.username ?? ""))
         .navigationBarTitleDisplayMode(.inline)
+        .nicknameEditor($nicknameTarget)
         .task(id: kind) {
             state = .loading
             state = await store.followList(of: userID, kind: kind)
@@ -77,7 +79,8 @@ struct FollowListView: View {
                         user: user,
                         isFollowersTab: kind == .followers,
                         canRemove: kind == .followers && userID == store.myID,
-                        onRemove: { remove(user) }
+                        onRemove: { remove(user) },
+                        onNickname: { nicknameTarget = user }
                     )
                         .listRowBackground(Theme.background)
                         .listRowSeparator(.hidden)
@@ -93,7 +96,11 @@ struct FollowListView: View {
         let text: String = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             .replacingOccurrences(of: "@", with: "")
         guard !text.isEmpty else { return users }
-        return users.filter { $0.username.lowercased().contains(text) || $0.displayName.lowercased().contains(text) }
+        return users.filter {
+            $0.username.lowercased().contains(text)
+                || $0.displayName.lowercased().contains(text)
+                || (store.nickname($0.id)?.lowercased().contains(text) ?? false)
+        }
     }
 
     /// เอาผู้ติดตามคนนี้ออก (เฉพาะรายชื่อผู้ติดตามของตัวเอง)
@@ -139,6 +146,7 @@ private struct FollowRow: View {
     var isFollowersTab: Bool = false
     var canRemove: Bool = false
     var onRemove: () -> Void = {}
+    var onNickname: () -> Void = {}
 
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var loc: Localizer
@@ -150,7 +158,7 @@ private struct FollowRow: View {
                     AvatarView(user: user, size: 48)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 4) {
-                            Text(user.shownName)
+                            Text(store.displayName(user))
                                 .font(.system(size: 15, weight: .semibold))
                                 .lineLimit(1)
                             if user.isVerified {
@@ -169,10 +177,15 @@ private struct FollowRow: View {
             if user.id != store.myID {
                 followButton
             }
-            if canRemove {
+            if user.id != store.myID {
                 Menu {
-                    Button(role: .destructive, action: onRemove) {
-                        Label(loc.t("follow.remove"), systemImage: "person.badge.minus")
+                    Button(action: onNickname) {
+                        Label(loc.t("nickname.customize"), systemImage: "pencil")
+                    }
+                    if canRemove {
+                        Button(role: .destructive, action: onRemove) {
+                            Label(loc.t("follow.remove"), systemImage: "person.badge.minus")
+                        }
                     }
                 } label: {
                     Image(systemName: "ellipsis")

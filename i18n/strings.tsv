@@ -279,3 +279,47 @@ share.sent	Sent	ส่งแล้ว
 share.unavailable	This video isn't available	คลิปนี้ดูไม่ได้แล้ว
 follow.search	Search	ค้นหา
 follow.noResults	No matches	ไม่พบรายชื่อที่ค้นหา
+nickname.customize	Customize name	ตั้งชื่อเล่น
+nickname.title	Customize name	ตั้งชื่อเล่น
+nickname.body	Only you can see the name you set for %@	ชื่อที่ตั้งให้ %@ จะเห็นแค่คุณคนเดียว
+nickname.placeholder	Nickname	ชื่อเล่น
+nickname.save	Save	บันทึก
+nickname.reset	Reset to original name	ใช้ชื่อเดิม
+nickname.saved	Nickname saved	ตั้งชื่อเล่นแล้ว
+nickname.cleared	Using the original name	กลับไปใช้ชื่อเดิมแล้ว
+music.title	Music	เพลง
+music.add	No music added	ยังไม่ได้ใส่เพลง
+music.browse	Add music	ใส่เพลง
+music.change	Change	เปลี่ยน
+music.remove	Remove music	เอาเพลงออก
+music.use	Use	ใช้
+music.preview	Play preview	ฟังตัวอย่าง
+music.pause	Pause preview	หยุดฟัง
+music.footer	Original tracks made by Flicko Studio. Free to use in your videos.	เพลงแต่งเองโดย Flicko Studio ใช้ในคลิปได้ฟรี
+drafts.save	Save draft	บันทึกร่าง
+drafts.saving	Saving draft…	กำลังบันทึกร่าง…
+drafts.saved	Saved to drafts	บันทึกร่างแล้ว
+drafts.saveFailed	Couldn't save the draft	บันทึกร่างไม่สำเร็จ
+drafts.title	Drafts	ร่าง
+drafts.entry	Drafts (%@)	ร่าง (%@)
+drafts.empty	No drafts	ยังไม่มีร่าง
+drafts.hint	Drafts are saved only on this device	ร่างเก็บไว้ในเครื่องนี้เท่านั้น
+drafts.delete	Delete draft	ลบร่าง
+drafts.deleteConfirm	Delete this draft? This can't be undone.	ลบร่างนี้ไหม? กู้คืนไม่ได้
+group.new	New group	สร้างกลุ่ม
+group.title	Group	กลุ่ม
+group.create	Create	สร้าง
+group.namePlaceholder	Group name	ชื่อกลุ่ม
+group.createFailed	Couldn't create the group	สร้างกลุ่มไม่สำเร็จ
+group.created	Group created	สร้างกลุ่มแล้ว
+group.start	Say hi to the group 👋	ทักทายเพื่อนในกลุ่มเลย 👋
+group.members	Members	สมาชิก
+group.membersCount	Members (%@)	สมาชิก (%@)
+group.addMembers	Add members	เพิ่มสมาชิก
+group.add	Add	เพิ่ม
+group.added	Members added	เพิ่มสมาชิกแล้ว
+group.leave	Leave group	ออกจากกลุ่ม
+group.leaveConfirm	Leave this group? You won't get its messages anymore.	ออกจากกลุ่มนี้ไหม? จะไม่ได้รับข้อความของกลุ่มอีก
+group.left	You left the group	ออกจากกลุ่มแล้ว
+group.you	(you)	(คุณ)
+group.limit	A group can have up to 31 people	กลุ่มมีได้สูงสุด 31 คน

@@ -24,6 +24,9 @@ struct ProfileView: View {
     @State private var reportTarget: ReportTarget? = nil
     @State private var confirmBlock: Bool = false
     @State private var showChat: Bool = false
+    @State private var nicknameTarget: UserProfile? = nil
+    @State private var showDrafts: Bool = false
+    @ObservedObject private var drafts: DraftLibrary = DraftLibrary.shared
 
     private var isMe: Bool { userID == store.myID }
 
@@ -41,6 +44,13 @@ struct ProfileView: View {
                     .padding(.horizontal, 32)
                 tabBar
                     .padding(.top, 18)
+                if isMe && tab == .videos && !drafts.drafts.isEmpty {
+                    DraftsEntryRow(count: drafts.drafts.count) {
+                        showDrafts = true
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+                }
                 grid
             }
         }
@@ -67,7 +77,12 @@ struct ProfileView: View {
                 Task { await store.loadLikedAndSaved() }
             }
         }
-        .navigationTitle(profile?.shownName ?? "")
+        .navigationTitle(profile.map { store.displayName($0) } ?? "")
+        .nicknameEditor($nicknameTarget)
+        .fullScreenCover(isPresented: $showDrafts) {
+            DraftsView()
+                .flickoEnvironment(store: store, localizer: loc)
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if isMe {
@@ -82,6 +97,11 @@ struct ProfileView: View {
             } else {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        Button {
+                            nicknameTarget = profile
+                        } label: {
+                            Label(loc.t("nickname.customize"), systemImage: "pencil")
+                        }
                         Button {
                             reportTarget = ReportTarget(videoID: nil, userID: userID, commentID: nil)
                         } label: {
@@ -359,6 +379,11 @@ struct ProfileHeader: View {
     var body: some View {
         VStack(spacing: 10) {
             AvatarView(user: store.user(userID), size: 96)
+            if userID != store.myID, let nickname = store.nickname(userID) {
+                Text(nickname)
+                    .font(.system(size: 19, weight: .bold))
+                    .lineLimit(1)
+            }
             HStack(spacing: 4) {
                 Text("@" + (store.user(userID)?.username ?? ""))
                     .font(.system(size: 17, weight: .semibold))

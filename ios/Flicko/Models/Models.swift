@@ -442,3 +442,127 @@ enum EmojiSticker {
         }
     }
 }
+
+/// แถวจากตาราง user_nicknames
+struct NicknameRow: Decodable {
+    let targetID: String
+    let nickname: String
+
+    enum CodingKeys: String, CodingKey {
+        case targetID = "target_id"
+        case nickname
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        targetID = try c.decode(String.self, forKey: .targetID)
+        nickname = try c.decodeIfPresent(String.self, forKey: .nickname) ?? ""
+    }
+}
+
+/// ห้องแชตกลุ่มในรายการข้อความ
+struct GroupConversation: Identifiable, Codable, Equatable, Hashable {
+    var groupID: String
+    var name: String
+    var ownerID: String?
+    var memberCount: Int
+    var lastBody: String
+    var lastSenderID: String
+    var lastSenderUsername: String
+    var lastAt: Date
+    var unreadCount: Int
+
+    var id: String { groupID }
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case groupID = "group_id"
+        case ownerID = "owner_id"
+        case memberCount = "member_count"
+        case lastBody = "last_body"
+        case lastSenderID = "last_sender_id"
+        case lastSenderUsername = "last_sender_username"
+        case lastAt = "last_at"
+        case unreadCount = "unread_count"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        groupID = try c.decode(String.self, forKey: .groupID)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        ownerID = try c.decodeIfPresent(String.self, forKey: .ownerID)
+        memberCount = try c.decodeIfPresent(Int.self, forKey: .memberCount) ?? 0
+        lastBody = try c.decodeIfPresent(String.self, forKey: .lastBody) ?? ""
+        lastSenderID = try c.decodeIfPresent(String.self, forKey: .lastSenderID) ?? ""
+        lastSenderUsername = try c.decodeIfPresent(String.self, forKey: .lastSenderUsername) ?? ""
+        lastAt = try c.decodeIfPresent(Date.self, forKey: .lastAt) ?? Date()
+        unreadCount = try c.decodeIfPresent(Int.self, forKey: .unreadCount) ?? 0
+    }
+}
+
+/// ข้อความในแชตกลุ่ม (มากับชื่อ/รูปคนส่ง)
+struct GroupMessage: Identifiable, Codable, Equatable, Hashable {
+    var id: String
+    var groupID: String
+    var senderID: String
+    var body: String
+    var videoID: String?
+    var createdAt: Date
+    var senderUsername: String
+    var senderDisplayName: String
+    var senderAvatarHue: Double
+    var senderAvatarURL: String?
+    var isPending: Bool = false
+
+    enum CodingKeys: String, CodingKey {
+        case id, body
+        case groupID = "group_id"
+        case senderID = "sender_id"
+        case videoID = "video_id"
+        case createdAt = "created_at"
+        case senderUsername = "sender_username"
+        case senderDisplayName = "sender_display_name"
+        case senderAvatarHue = "sender_avatar_hue"
+        case senderAvatarURL = "sender_avatar_url"
+    }
+
+    init(id: String, groupID: String, sender: UserProfile, body: String) {
+        self.id = id
+        self.groupID = groupID
+        self.senderID = sender.id
+        self.body = body
+        self.videoID = nil
+        self.createdAt = Date()
+        self.senderUsername = sender.username
+        self.senderDisplayName = sender.displayName
+        self.senderAvatarHue = sender.avatarHue
+        self.senderAvatarURL = sender.avatarURL
+        self.isPending = true
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        groupID = try c.decodeIfPresent(String.self, forKey: .groupID) ?? ""
+        senderID = try c.decodeIfPresent(String.self, forKey: .senderID) ?? ""
+        body = try c.decodeIfPresent(String.self, forKey: .body) ?? ""
+        videoID = try c.decodeIfPresent(String.self, forKey: .videoID)
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        senderUsername = try c.decodeIfPresent(String.self, forKey: .senderUsername) ?? ""
+        senderDisplayName = try c.decodeIfPresent(String.self, forKey: .senderDisplayName) ?? ""
+        senderAvatarHue = try c.decodeIfPresent(Double.self, forKey: .senderAvatarHue) ?? 0.6
+        senderAvatarURL = try c.decodeIfPresent(String.self, forKey: .senderAvatarURL)
+        isPending = false
+    }
+
+    var senderStub: UserProfile {
+        UserProfile(id: senderID, username: senderUsername, displayName: senderDisplayName, avatarHue: senderAvatarHue, avatarURL: senderAvatarURL)
+    }
+
+    /// ทำเป็น ChatMessage เพื่อใช้ ChatBubble ตัวเดิม
+    var asChatMessage: ChatMessage {
+        var message = ChatMessage(id: id, senderID: senderID, recipientID: groupID, body: body, createdAt: createdAt, readAt: nil, isPending: isPending)
+        message.videoID = videoID
+        return message
+    }
+}

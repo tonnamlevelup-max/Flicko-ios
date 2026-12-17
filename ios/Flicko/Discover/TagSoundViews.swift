@@ -213,6 +213,10 @@ struct SoundView: View {
     /// คลิปที่เก่าที่สุดของเสียงนี้ = ต้นฉบับ (ใช้เป็นแหล่งเสียง)
     /// คลิปต้นฉบับของเสียงนี้ (ไม่มีแล้ว = คลิปที่เก่าที่สุดที่ใช้เสียงนี้)
     private var soundSourceURL: URL? {
+        // เพลงจากคลังของ Flicko: ใช้ไฟล์ในแอป (เสียงเต็ม ไม่ต้องโหลด)
+        if let track = MusicLibrary.track(id: soundID), let url = track.url {
+            return url
+        }
         let playable: [Video] = videos.filter { $0.videoURL.hasPrefix("http") }
         let original: Video? = playable.first { $0.id == soundID }
             ?? playable.sorted { $0.createdAt < $1.createdAt }.first

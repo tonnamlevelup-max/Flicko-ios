@@ -5,6 +5,8 @@ import AVFoundation
 struct VideoEditorView: View {
     let source: EditorSource
     var sound: SoundChoice? = nil
+    /// เปิดมาจากร่าง (โพสต์แล้วลบร่าง / บันทึกซ้ำเขียนทับร่างเดิม)
+    var draft: VideoDraft? = nil
     let onBack: () -> Void
     let onPosted: () -> Void
 
@@ -20,6 +22,9 @@ struct VideoEditorView: View {
     @State private var style = EditStyle()
     @State private var soundAsset: AVAsset? = nil
     @State private var soundPlayer: AVPlayer? = nil
+    @State private var chosenSound: SoundChoice? = nil
+    @State private var didSetUp: Bool = false
+    @State private var showMusic: Bool = false
     @FocusState private var captionFocused: Bool
     @FocusState private var textFocused: Bool
 
@@ -31,8 +36,8 @@ struct VideoEditorView: View {
             preview
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    if let sound = sound {
-                        soundBanner(sound)
+                    if source.remix == nil {
+                        soundSection
                     }
                     if let remix = source.remix {
                         remixBanner(remix)
@@ -53,6 +58,16 @@ struct VideoEditorView: View {
                         isEnabled: stageKey == nil && end - start >= CameraRecorder.minDuration,
                         action: post
                     )
+                    Button(action: saveDraft) {
+                        Label(loc.t("drafts.save"), systemImage: "tray.and.arrow.down")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 46)
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surfaceRaised))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(stageKey != nil)
                     Text(loc.t("editor.rules"))
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.textTertiary)
@@ -76,6 +91,12 @@ struct VideoEditorView: View {
             await applyPreviewStyle()
         }
         .disabled(stageKey != nil)
+        .sheet(isPresented: $showMusic) {
+            MusicPickerSheet(currentID: chosenSound?.soundID) { choice in
+                selectSound(choice)
+            }
+            .environmentObject(loc)
+        }
     }
 
     private var header: some View {
@@ -194,6 +215,63 @@ struct VideoEditorView: View {
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surfaceRaised))
     }
 
+    /// เพลงประกอบ: เลือกจากคลังเพลงของ Flicko หรือเอาออก
+    private var soundSection: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "music.note")
+                .foregroundStyle(Theme.brand)
+            Text(chosenSound?.displayTitle ?? loc.t("music.add"))
+                .font(.system(size: 14, weight: .semibold))
+                .lineLimit(1)
+            Spacer()
+            Button(loc.t(chosenSound == nil ? "music.browse" : "music.change")) {
+                showMusic = true
+            }
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Theme.brandSecondary)
+            if chosenSound != nil {
+                Button {
+                    selectSound(nil)
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Theme.textTertiary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(loc.t("music.remove")))
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surfaceRaised))
+    }
+
+    /// เปลี่ยนเพลง: หยุดเพลงเก่า โหลดเพลงใหม่ (nil = ใช้เสียงจากคลิปเอง)
+    private func selectSound(_ choice: SoundChoice?) {
+        soundPlayer?.pause()
+        soundPlayer = nil
+        soundAsset = nil
+        chosenSound = choice
+        if choice == nil {
+            player?.isMuted = false
+        } else {
+            loadSound()
+        }
+    }
+
+    private func loadSound() {
+        guard let sound = chosenSound, soundPlayer == nil else { return }
+        player?.isMuted = true
+        Task {
+            let local: URL = await VideoCache.shared.prefetch(sound.sourceURL) ?? sound.sourceURL
+            guard chosenSound == sound else { return }
+            let asset = AVURLAsset(url: local)
+            soundAsset = asset
+            let audio = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+            soundPlayer = audio
+            seek(to: start)
+            restartSound()
+        }
+    }
+
     private func soundBanner(_ sound: SoundChoice) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "music.note")
@@ -309,6 +387,14 @@ struct VideoEditorView: View {
     // MARK: - Playback
 
     private func setUp() {
+        if !didSetUp {
+            didSetUp = true
+            chosenSound = sound
+            if let draft = draft {
+                caption = draft.caption
+                style = draft.style
+            }
+        }
         if player == nil {
             let item = AVPlayerItem(asset: source.asset)
             if let composition = source.videoComposition {
@@ -324,17 +410,7 @@ struct VideoEditorView: View {
             }
             newPlayer.play()
         }
-        if let sound = sound, soundPlayer == nil {
-            player?.isMuted = true
-            Task {
-                let local: URL = await VideoCache.shared.prefetch(sound.sourceURL) ?? sound.sourceURL
-                let asset = AVURLAsset(url: local)
-                soundAsset = asset
-                let audio = AVPlayer(playerItem: AVPlayerItem(asset: asset))
-                soundPlayer = audio
-                restartSound()
-            }
-        }
+        loadSound()
     }
 
     /// เสียงที่เลือกเริ่มใหม่พร้อมกับช่วงที่ตัด
@@ -375,7 +451,7 @@ struct VideoEditorView: View {
         player?.pause()
         soundPlayer?.pause()
         let chosenStyle: EditStyle = style
-        let chosenSound: SoundChoice? = sound
+        let chosenSound: SoundChoice? = self.chosenSound
         let chosenSoundAsset: AVAsset? = soundAsset
         stageKey = "editor.stage.compressing"
         let trimmedStart: Double = start
@@ -408,6 +484,9 @@ struct VideoEditorView: View {
                     }
                 }
                 try? FileManager.default.removeItem(at: file)
+                if let draft = draft {
+                    DraftLibrary.shared.delete(draft.id)
+                }
                 store.toastKey = "editor.posted"
                 stageKey = nil
                 onPosted()
@@ -426,6 +505,49 @@ struct VideoEditorView: View {
             } catch {
                 stageKey = nil
                 errorKey = "editor.error.upload"
+                player?.play()
+            }
+        }
+    }
+
+    // MARK: - Draft
+
+    /// บันทึกเป็นร่างในเครื่อง: เก็บช่วงที่ตัดแล้ว (เสียงเดิม ไม่ใส่ฟิลเตอร์) + การตั้งค่าไว้แก้ต่อ
+    private func saveDraft() {
+        captionFocused = false
+        textFocused = false
+        errorKey = nil
+        player?.pause()
+        soundPlayer?.pause()
+        let meta = VideoDraft(
+            id: draft?.id ?? UUID().uuidString,
+            caption: caption,
+            style: style,
+            sound: chosenSound ?? source.remix?.sound
+        )
+        let trimmedStart: Double = start
+        let trimmedEnd: Double = end
+        let isDraftSource: Bool = draft != nil && trimmedStart <= 0.01 && abs(trimmedEnd - source.duration) < 0.05
+        stageKey = "drafts.saving"
+        Task {
+            do {
+                let file: URL
+                if isDraftSource, let draft = draft {
+                    // ไม่ได้ตัดเพิ่ม: ใช้ไฟล์ร่างเดิม ไม่ต้องบีบซ้ำ
+                    file = DraftLibrary.videoURL(draft.id)
+                } else if source.videoComposition != nil {
+                    file = try await VideoProcessing.exportComposed(source)
+                } else {
+                    file = try await VideoProcessing.exportForUpload(source, start: trimmedStart, end: trimmedEnd)
+                }
+                let cover: Data? = await VideoProcessing.coverJPEG(from: file, at: 0.3)
+                try DraftLibrary.shared.save(video: file, cover: cover, draft: meta)
+                store.toastKey = "drafts.saved"
+                stageKey = nil
+                onPosted()
+            } catch {
+                stageKey = nil
+                errorKey = "drafts.saveFailed"
                 player?.play()
             }
         }

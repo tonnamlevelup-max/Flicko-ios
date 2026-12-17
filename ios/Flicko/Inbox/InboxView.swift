@@ -7,6 +7,27 @@ enum InboxTab: Hashable {
 
 enum InboxRoute: Hashable {
     case chat(String)
+    case group(String)
+}
+
+/// แถวในรายการข้อความ: แชตส่วนตัว หรือแชตกลุ่ม
+enum InboxThreadItem: Identifiable {
+    case direct(Conversation)
+    case group(GroupConversation)
+
+    var id: String {
+        switch self {
+        case .direct(let conversation): return "dm-" + conversation.otherID
+        case .group(let group): return "group-" + group.groupID
+        }
+    }
+
+    var lastAt: Date {
+        switch self {
+        case .direct(let conversation): return conversation.lastAt
+        case .group(let group): return group.lastAt
+        }
+    }
 }
 
 /// กล่องข้อความ: กิจกรรม (ไลก์ คอมเมนต์ ผู้ติดตามใหม่) + ข้อความส่วนตัว
@@ -19,6 +40,7 @@ struct InboxView: View {
     @State private var path = NavigationPath()
     @State private var feedLaunch: FeedLaunch? = nil
     @State private var showNewMessage: Bool = false
+    @State private var showNewGroup: Bool = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -43,8 +65,17 @@ struct InboxView: View {
             .toolbar {
                 if tab == .messages {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            showNewMessage = true
+                        Menu {
+                            Button {
+                                showNewMessage = true
+                            } label: {
+                                Label(loc.t("inbox.newMessage"), systemImage: "person")
+                            }
+                            Button {
+                                showNewGroup = true
+                            } label: {
+                                Label(loc.t("group.new"), systemImage: "person.3")
+                            }
                         } label: {
                             Image(systemName: "square.and.pencil")
                         }
@@ -56,6 +87,8 @@ struct InboxView: View {
                 switch route {
                 case .chat(let otherID):
                     ChatView(otherID: otherID)
+                case .group(let groupID):
+                    GroupChatView(groupID: groupID)
                 }
             }
             .navigationDestination(for: FeedRoute.self) { route in
@@ -67,6 +100,7 @@ struct InboxView: View {
             .task {
                 await inbox.loadNotifications()
                 await inbox.loadConversations()
+                await inbox.loadGroups()
                 if tab == .activity {
                     await inbox.markNotificationsRead()
                 }
@@ -78,6 +112,7 @@ struct InboxView: View {
                         await inbox.markNotificationsRead()
                     } else {
                         await inbox.loadConversations()
+                        await inbox.loadGroups()
                     }
                 }
             }
@@ -87,6 +122,14 @@ struct InboxView: View {
                     path.append(InboxRoute.chat(userID))
                 }
                 .flickoEnvironment(store: store, localizer: loc)
+            }
+            .sheet(isPresented: $showNewGroup) {
+                NewGroupSheet { groupID in
+                    showNewGroup = false
+                    path.append(InboxRoute.group(groupID))
+                }
+                .flickoEnvironment(store: store, localizer: loc)
+                .environmentObject(inbox)
             }
             .fullScreenCover(item: $feedLaunch) { launch in
                 FeedCover(launch: launch)
@@ -147,7 +190,7 @@ struct InboxView: View {
         if inbox.isLoadingConversations {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if inbox.conversations.isEmpty {
+        } else if inbox.conversations.isEmpty && inbox.groups.isEmpty {
             VStack(spacing: 16) {
                 InboxEmptyView(icon: "paperplane.fill", titleKey: "inbox.messagesEmpty.title", bodyKey: "inbox.messagesEmpty.body")
                     .frame(maxHeight: 260)
@@ -166,22 +209,47 @@ struct InboxView: View {
             }
         } else {
             List {
-                ForEach(inbox.conversations) { conversation in
-                    Button {
-                        path.append(InboxRoute.chat(conversation.otherID))
-                    } label: {
-                        ConversationRow(conversation: conversation, myID: store.myID)
-                    }
-                    .buttonStyle(.plain)
-                    .listRowBackground(Theme.background)
-                    .listRowSeparatorTint(Theme.divider)
+                ForEach(threadItems) { item in
+                    threadRow(item)
+                        .listRowBackground(Theme.background)
+                        .listRowSeparatorTint(Theme.divider)
                 }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .refreshable {
                 await inbox.loadConversations()
+                await inbox.loadGroups()
             }
+        }
+    }
+}
+
+extension InboxView {
+    /// แชตส่วนตัว + แชตกลุ่ม เรียงตามข้อความล่าสุด
+    var threadItems: [InboxThreadItem] {
+        let direct: [InboxThreadItem] = inbox.conversations.map { InboxThreadItem.direct($0) }
+        let groups: [InboxThreadItem] = inbox.groups.map { InboxThreadItem.group($0) }
+        return (direct + groups).sorted { $0.lastAt > $1.lastAt }
+    }
+
+    @ViewBuilder
+    func threadRow(_ item: InboxThreadItem) -> some View {
+        switch item {
+        case .direct(let conversation):
+            Button {
+                path.append(InboxRoute.chat(conversation.otherID))
+            } label: {
+                ConversationRow(conversation: conversation, myID: store.myID)
+            }
+            .buttonStyle(.plain)
+        case .group(let group):
+            Button {
+                path.append(InboxRoute.group(group.groupID))
+            } label: {
+                GroupConversationRow(group: group, myID: store.myID)
+            }
+            .buttonStyle(.plain)
         }
     }
 }
@@ -300,13 +368,14 @@ struct ConversationRow: View {
     let conversation: Conversation
     let myID: String
 
+    @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var loc: Localizer
 
     var body: some View {
         HStack(spacing: 12) {
             AvatarView(user: conversation.otherStub, size: 50)
             VStack(alignment: .leading, spacing: 3) {
-                Text(conversation.otherStub.shownName)
+                Text(store.displayName(conversation.otherStub))
                     .font(.system(size: 15, weight: conversation.unreadCount > 0 ? .bold : .semibold))
                 Text(preview)
                     .font(.system(size: 14, weight: conversation.unreadCount > 0 ? .semibold : .regular))
@@ -368,7 +437,7 @@ struct ChatView: View {
                         if messages.isEmpty {
                             VStack(spacing: 10) {
                                 AvatarView(user: other, size: 72)
-                                Text(other?.shownName ?? "")
+                                Text(other.map { store.displayName($0) } ?? "")
                                     .font(.system(size: 17, weight: .bold))
                                 Text("@" + (other?.username ?? ""))
                                     .font(.system(size: 14))
@@ -419,7 +488,7 @@ struct ChatView: View {
             }
         }
         .background(Theme.background)
-        .navigationTitle(other?.shownName ?? "")
+        .navigationTitle(other.map { store.displayName($0) } ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

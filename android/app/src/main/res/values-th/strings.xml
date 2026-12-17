@@ -281,4 +281,48 @@
     <string name="share_unavailable">คลิปนี้ดูไม่ได้แล้ว</string>
     <string name="follow_search">ค้นหา</string>
     <string name="follow_noResults">ไม่พบรายชื่อที่ค้นหา</string>
+    <string name="nickname_customize">ตั้งชื่อเล่น</string>
+    <string name="nickname_title">ตั้งชื่อเล่น</string>
+    <string name="nickname_body" formatted="true">ชื่อที่ตั้งให้ %1$s จะเห็นแค่คุณคนเดียว</string>
+    <string name="nickname_placeholder">ชื่อเล่น</string>
+    <string name="nickname_save">บันทึก</string>
+    <string name="nickname_reset">ใช้ชื่อเดิม</string>
+    <string name="nickname_saved">ตั้งชื่อเล่นแล้ว</string>
+    <string name="nickname_cleared">กลับไปใช้ชื่อเดิมแล้ว</string>
+    <string name="music_title">เพลง</string>
+    <string name="music_add">ยังไม่ได้ใส่เพลง</string>
+    <string name="music_browse">ใส่เพลง</string>
+    <string name="music_change">เปลี่ยน</string>
+    <string name="music_remove">เอาเพลงออก</string>
+    <string name="music_use">ใช้</string>
+    <string name="music_preview">ฟังตัวอย่าง</string>
+    <string name="music_pause">หยุดฟัง</string>
+    <string name="music_footer">เพลงแต่งเองโดย Flicko Studio ใช้ในคลิปได้ฟรี</string>
+    <string name="drafts_save">บันทึกร่าง</string>
+    <string name="drafts_saving">กำลังบันทึกร่าง…</string>
+    <string name="drafts_saved">บันทึกร่างแล้ว</string>
+    <string name="drafts_saveFailed">บันทึกร่างไม่สำเร็จ</string>
+    <string name="drafts_title">ร่าง</string>
+    <string name="drafts_entry" formatted="true">ร่าง (%1$s)</string>
+    <string name="drafts_empty">ยังไม่มีร่าง</string>
+    <string name="drafts_hint">ร่างเก็บไว้ในเครื่องนี้เท่านั้น</string>
+    <string name="drafts_delete">ลบร่าง</string>
+    <string name="drafts_deleteConfirm">ลบร่างนี้ไหม? กู้คืนไม่ได้</string>
+    <string name="group_new">สร้างกลุ่ม</string>
+    <string name="group_title">กลุ่ม</string>
+    <string name="group_create">สร้าง</string>
+    <string name="group_namePlaceholder">ชื่อกลุ่ม</string>
+    <string name="group_createFailed">สร้างกลุ่มไม่สำเร็จ</string>
+    <string name="group_created">สร้างกลุ่มแล้ว</string>
+    <string name="group_start">ทักทายเพื่อนในกลุ่มเลย 👋</string>
+    <string name="group_members">สมาชิก</string>
+    <string name="group_membersCount" formatted="true">สมาชิก (%1$s)</string>
+    <string name="group_addMembers">เพิ่มสมาชิก</string>
+    <string name="group_add">เพิ่ม</string>
+    <string name="group_added">เพิ่มสมาชิกแล้ว</string>
+    <string name="group_leave">ออกจากกลุ่ม</string>
+    <string name="group_leaveConfirm">ออกจากกลุ่มนี้ไหม? จะไม่ได้รับข้อความของกลุ่มอีก</string>
+    <string name="group_left">ออกจากกลุ่มแล้ว</string>
+    <string name="group_you">(คุณ)</string>
+    <string name="group_limit">กลุ่มมีได้สูงสุด 31 คน</string>
 </resources>

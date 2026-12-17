@@ -12,6 +12,11 @@ final class InboxStore: ObservableObject {
     @Published private(set) var unreadMessages: Int = 0
     @Published private(set) var isLoadingNotifications: Bool = false
     @Published private(set) var isLoadingConversations: Bool = false
+    @Published private(set) var groups: [GroupConversation] = []
+    @Published private(set) var groupThreads: [String: [GroupMessage]] = [:]
+
+    /// แชตกลุ่มที่เปิดอยู่
+    var openGroupID: String?
 
     /// แชตที่เปิดอยู่ (ให้ Realtime โหลดข้อความใหม่ของห้องนี้ทันที)
     var openThreadID: String?
@@ -35,6 +40,7 @@ final class InboxStore: ObservableObject {
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refreshCounts()
+                await self?.pollOpenGroup()
                 try? await Task.sleep(nanoseconds: 30_000_000_000)
             }
         }
@@ -48,6 +54,9 @@ final class InboxStore: ObservableObject {
         notifications = []
         conversations = []
         threads = [:]
+        groups = []
+        groupThreads = [:]
+        openGroupID = nil
         unreadNotifications = 0
         unreadMessages = 0
         openThreadID = nil
@@ -59,6 +68,11 @@ final class InboxStore: ObservableObject {
             await loadConversations()
             if let open = openThreadID {
                 await loadThread(with: open)
+            }
+        } else if table == "group_messages" {
+            await loadGroups()
+            if let open = openGroupID {
+                await loadGroupThread(open)
             }
         } else if table == "notifications" && !notifications.isEmpty {
             await loadNotifications()
@@ -173,4 +187,99 @@ final class InboxStore: ObservableObject {
         threads[otherID] = list
     }
 
+    // MARK: - Group chat
+
+    private func pollOpenGroup() async {
+        if let open = openGroupID {
+            await loadGroupThread(open)
+        }
+    }
+
+    func loadGroups() async {
+        guard !myID.isEmpty else { return }
+        if let rows: [GroupConversation] = try? await api.select("group_conversations", [Q.item("select", "*")]) {
+            groups = rows.sorted { $0.lastAt > $1.lastAt }
+        }
+    }
+
+    func group(_ groupID: String) -> GroupConversation? {
+        groups.first { $0.groupID == groupID }
+    }
+
+    func loadGroupThread(_ groupID: String) async {
+        guard !myID.isEmpty else { return }
+        guard let rows: [GroupMessage] = try? await api.select("group_message_feed", [
+            Q.item("select", "*"),
+            Q.item("group_id", "eq." + groupID),
+            Q.item("order", "created_at.desc"),
+            Q.item("limit", "300")
+        ]) else { return }
+        let pending: [GroupMessage] = (groupThreads[groupID] ?? []).filter { $0.isPending }
+        groupThreads[groupID] = rows.reversed() + pending
+        if let index = groups.firstIndex(where: { $0.groupID == groupID }), groups[index].unreadCount > 0 {
+            groups[index].unreadCount = 0
+            try? await api.rpc("mark_group_read", body: JSONBody.make(["p_group": groupID]))
+            await refreshCounts()
+        } else if group(groupID) == nil {
+            try? await api.rpc("mark_group_read", body: JSONBody.make(["p_group": groupID]))
+        }
+    }
+
+    func sendGroup(_ groupID: String, body: String, me: UserProfile) async -> Bool {
+        let text: String = String(body.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000))
+        guard !text.isEmpty, !myID.isEmpty else { return false }
+        let temp = GroupMessage(id: "pending-" + UUID().uuidString, groupID: groupID, sender: me, body: text)
+        groupThreads[groupID, default: []].append(temp)
+        do {
+            try await api.insert("group_messages", body: JSONBody.make(["group_id": groupID, "body": text]))
+            groupThreads[groupID]?.removeAll { $0.id == temp.id }
+            await loadGroupThread(groupID)
+            await loadGroups()
+            return true
+        } catch {
+            groupThreads[groupID]?.removeAll { $0.id == temp.id }
+            return false
+        }
+    }
+
+    /// สร้างกลุ่ม (ไม่รวมเรา สูงสุด 30 คน) คืน id กลุ่ม
+    func createGroup(name: String, members: [String]) async -> String? {
+        let cleaned: String = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(50))
+        guard !cleaned.isEmpty, !members.isEmpty else { return nil }
+        guard let data = try? await api.rpcData("create_group", body: JSONBody.make([
+            "p_name": cleaned, "p_members": Array(members.prefix(30))
+        ])) else { return nil }
+        let text: String = String(decoding: data, as: UTF8.self)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "\" \n"))
+        guard !text.isEmpty else { return nil }
+        await loadGroups()
+        return text
+    }
+
+    func addGroupMembers(_ groupID: String, members: [String]) async -> Bool {
+        do {
+            try await api.rpc("add_group_members", body: JSONBody.make(["p_group": groupID, "p_members": members]))
+            await loadGroups()
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func leaveGroup(_ groupID: String) async -> Bool {
+        do {
+            try await api.rpc("leave_group", body: JSONBody.make(["p_group": groupID]))
+            groups.removeAll { $0.groupID == groupID }
+            groupThreads[groupID] = nil
+            await refreshCounts()
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func groupMembers(_ groupID: String) async -> [UserProfile] {
+        guard let data = try? await api.rpcData("group_members", body: JSONBody.make(["p_group": groupID])) else { return [] }
+        return (try? FlexibleDate.makeDecoder().decode([UserProfile].self, from: data)) ?? []
+    }
 }
