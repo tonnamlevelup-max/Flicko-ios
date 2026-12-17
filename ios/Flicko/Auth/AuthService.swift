@@ -265,6 +265,9 @@ final class AuthService: ObservableObject {
         if message.contains("rate limit") {
             return "auth.error.rateLimit"
         }
+        if message.contains("flicko_list_hidden") {
+            return "follow.hiddenFollowers"
+        }
         switch error {
         case .network: return "error.network"
         case .notConfigured: return "server.invalid"

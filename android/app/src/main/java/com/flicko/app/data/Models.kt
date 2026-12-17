@@ -20,6 +20,9 @@ data class UserProfile(
     val onboarded: Boolean = true,
     val followedByMe: Boolean = false,
     val blockedByMe: Boolean = false,
+    /** ให้คนอื่นดูรายชื่อ กำลังติดตาม / ผู้ติดตาม ได้ไหม */
+    val showFollowing: Boolean = true,
+    val showFollowers: Boolean = true,
 ) {
     val shownName: String get() = displayName.ifEmpty { username }
 
@@ -38,6 +41,8 @@ data class UserProfile(
             onboarded = json.optBoolean("onboarded", true),
             followedByMe = json.optBoolean("followed_by_me", false),
             blockedByMe = json.optBoolean("blocked_by_me", false),
+            showFollowing = json.optBoolean("show_following", true),
+            showFollowers = json.optBoolean("show_followers", true),
         )
     }
 }
@@ -398,4 +403,12 @@ data class CreatorStats(
             )
         }
     }
+}
+
+/** ผลการโหลดรายชื่อผู้ติดตาม / กำลังติดตาม */
+sealed interface FollowListState {
+    data object Loading : FollowListState
+    data class Loaded(val users: List<UserProfile>) : FollowListState
+    data object Hidden : FollowListState
+    data object Failed : FollowListState
 }

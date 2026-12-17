@@ -79,6 +79,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.flicko.app.data.BackgroundCheck
 import com.flicko.app.data.AppStore
 import com.flicko.app.profile.StatsScreen
+import com.flicko.app.profile.FollowListScreen
 import com.flicko.app.create.SoundChoice
 import com.flicko.app.safety.ModerationScreen
 import com.flicko.app.discover.FeedLink
@@ -117,6 +118,7 @@ sealed interface Route {
     data object NewMessage : Route
     data object Moderation : Route
     data object Stats : Route
+    data class FollowList(val userId: String, val kind: String) : Route
     data class Remix(val choice: com.flicko.app.create.RemixChoice) : Route
     data class CreateWithSound(val sound: SoundChoice) : Route
     data class Tag(val tag: String) : Route
@@ -195,6 +197,7 @@ fun FlickoApp(store: AppStore, inbox: InboxStore) {
                                 onEditProfile = { push(Route.EditProfile) },
                                 onSettings = { push(Route.Settings) },
                                 onStats = { push(Route.Stats) },
+                                onOpenFollows = { kind -> push(Route.FollowList(store.myId, kind)) },
                             )
                         }
                     }
@@ -316,6 +319,13 @@ private fun RouteScreen(
             onEditProfile = { push(Route.EditProfile) },
             onSettings = { push(Route.Settings) },
             onMessage = { push(Route.Chat(route.userId)) },
+            onOpenFollows = { kind -> push(Route.FollowList(route.userId, kind)) },
+        )
+        is Route.FollowList -> FollowListScreen(
+            userId = route.userId,
+            initialKind = route.kind,
+            onBack = onBack,
+            onOpenProfile = { push(Route.UserProfile(it)) },
         )
         is Route.Tag -> TagScreen(tag = route.tag, onBack = onBack, onOpenFeed = openFeed)
         is Route.Sound -> SoundScreen(

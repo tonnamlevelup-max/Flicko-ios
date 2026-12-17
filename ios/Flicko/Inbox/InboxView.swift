@@ -58,6 +58,9 @@ struct InboxView: View {
                     ChatView(otherID: otherID)
                 }
             }
+            .navigationDestination(for: FeedRoute.self) { route in
+                FeedRouteView(route: route)
+            }
             .navigationDestination(for: ProfileRoute.self) { route in
                 ProfileView(userID: route.userID)
             }

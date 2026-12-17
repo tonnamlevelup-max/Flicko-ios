@@ -159,6 +159,21 @@ fun SettingsScreen(onClose: () -> Unit, onModeration: () -> Unit = {}) {
             )
             HorizontalDivider(color = FlickoColors.Divider, modifier = Modifier.padding(top = 8.dp))
         }
+        SectionHeader(stringResource(R.string.privacy_title))
+        val privacyScope = rememberCoroutineScope()
+        PrivacySwitch(stringResource(R.string.privacy_showFollowing), store.me.showFollowing) { on ->
+            privacyScope.launch { store.setFollowPrivacy(on, store.me.showFollowers) }
+        }
+        PrivacySwitch(stringResource(R.string.privacy_showFollowers), store.me.showFollowers) { on ->
+            privacyScope.launch { store.setFollowPrivacy(store.me.showFollowing, on) }
+        }
+        Text(
+            stringResource(R.string.privacy_note),
+            color = FlickoColors.TextTertiary,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+        )
+        HorizontalDivider(color = FlickoColors.Divider, modifier = Modifier.padding(top = 8.dp))
         SectionHeader(stringResource(R.string.settings_notifications))
         var backgroundOn by remember { mutableStateOf(BackgroundCheck.isEnabled(context)) }
         Row(
@@ -238,5 +253,22 @@ private fun InfoRow(title: String, value: String) {
         Text(text = title, color = Color.White, fontSize = 16.sp)
         Spacer(modifier = Modifier.weight(1f))
         Text(text = value, color = FlickoColors.TextSecondary, fontSize = 15.sp)
+    }
+}
+
+@Composable
+private fun PrivacySwitch(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+    ) {
+        Text(title, color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = FlickoColors.Brand),
+        )
     }
 }

@@ -159,6 +159,9 @@ struct FeedCover: View {
             NavigationStack {
                 FeedRouteView(route: current)
                     .feedRouteDestinations()
+                    .navigationDestination(for: ProfileRoute.self) { route in
+                        ProfileView(userID: route.userID)
+                    }
             }
             .flickoEnvironment(store: store, localizer: loc)
             .preferredColorScheme(.dark)

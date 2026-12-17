@@ -15,8 +15,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // ---- เลขเวอร์ชันของแอป (ให้ตรงกับ ios/project.yml) ----
-        versionCode = 8
-        versionName = "0.7.0"
+        versionCode = 9
+        versionName = "0.7.1"
 
         // ค่า Supabase มาจาก android/supabase.properties ที่ CI สร้างจาก GitHub Secrets (ไม่อยู่ใน repo)
         val supabase = Properties()

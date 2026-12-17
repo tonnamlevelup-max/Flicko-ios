@@ -77,6 +77,7 @@ fun ProfileScreen(
     onSettings: () -> Unit,
     onMessage: (() -> Unit)? = null,
     onStats: () -> Unit = {},
+    onOpenFollows: (String) -> Unit = {},
 ) {
     val store = LocalAppStore.current
     val isMe = userId == store.myId
@@ -190,6 +191,7 @@ fun ProfileScreen(
                     onSettings = onSettings,
                     onMessage = onMessage,
                     onStats = onStats,
+                    onOpenFollows = onOpenFollows,
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -238,6 +240,7 @@ private fun ProfileHeader(
     onSettings: () -> Unit,
     onMessage: (() -> Unit)?,
     onStats: () -> Unit,
+    onOpenFollows: (String) -> Unit,
 ) {
     val store = LocalAppStore.current
     val profile = store.user(userId)
@@ -269,9 +272,9 @@ private fun ProfileHeader(
         }
         Spacer(modifier = Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Stat(store.followingCount(userId), stringResource(R.string.profile_following))
+            Stat(store.followingCount(userId), stringResource(R.string.profile_following)) { onOpenFollows("following") }
             StatDivider()
-            Stat(store.followerCount(userId), stringResource(R.string.profile_followers))
+            Stat(store.followerCount(userId), stringResource(R.string.profile_followers)) { onOpenFollows("followers") }
             StatDivider()
             Stat(store.totalLikes(userId), stringResource(R.string.profile_likes))
         }
@@ -323,10 +326,12 @@ private fun ProfileHeader(
 }
 
 @Composable
-private fun Stat(value: Int, label: String) {
+private fun Stat(value: Int, label: String, onClick: (() -> Unit)? = null) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.widthIn(min = 90.dp),
+        modifier = Modifier
+            .widthIn(min = 90.dp)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     ) {
         Text(
             text = CountFormatter.compact(value),

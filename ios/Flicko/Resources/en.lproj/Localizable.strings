@@ -248,3 +248,11 @@
 "stats.newFollowers7" = "+%@ new followers this week";
 "stats.topVideos" = "Top videos";
 "stats.note" = "Daily views are counted from version 0.7.0 onward (Thailand time).";
+"follow.hiddenFollowers" = "This account keeps its followers list private.";
+"follow.hiddenFollowing" = "This account keeps its following list private.";
+"follow.emptyFollowers" = "No followers yet.";
+"follow.emptyFollowing" = "Not following anyone yet.";
+"privacy.title" = "Privacy";
+"privacy.showFollowing" = "Show my following list";
+"privacy.showFollowers" = "Show my followers list";
+"privacy.note" = "When off, others still see the numbers but not the names. You can always see your own lists.";

@@ -1,0 +1,205 @@
+package com.flicko.app.profile
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.flicko.app.R
+import com.flicko.app.data.FollowListState
+import com.flicko.app.data.LocalAppStore
+import com.flicko.app.data.UserProfile
+import com.flicko.app.ui.Avatar
+import com.flicko.app.ui.CountFormatter
+import com.flicko.app.ui.FlickoColors
+import com.flicko.app.ui.SimpleTopBar
+
+/** รายชื่อ กำลังติดตาม / ผู้ติดตาม (สลับแท็บได้ด้านบน) */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FollowListScreen(userId: String, initialKind: String, onBack: () -> Unit, onOpenProfile: (String) -> Unit) {
+    val store = LocalAppStore.current
+    var kind by rememberSaveable { mutableStateOf(initialKind) }
+    var state by remember { mutableStateOf<FollowListState>(FollowListState.Loading) }
+    LaunchedEffect(kind) {
+        state = FollowListState.Loading
+        state = store.followList(userId, kind)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(FlickoColors.Background),
+    ) {
+        SimpleTopBar(
+            title = "@" + (store.user(userId)?.username ?: ""),
+            onBack = onBack,
+            backDescription = stringResource(R.string.common_back),
+        )
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            SegmentedButton(
+                selected = kind == "following",
+                onClick = { kind = "following" },
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+            ) {
+                Text(stringResource(R.string.profile_following) + " " + CountFormatter.compact(store.followingCount(userId)))
+            }
+            SegmentedButton(
+                selected = kind == "followers",
+                onClick = { kind = "followers" },
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+            ) {
+                Text(stringResource(R.string.profile_followers) + " " + CountFormatter.compact(store.followerCount(userId)))
+            }
+        }
+
+        when (val current = state) {
+            FollowListState.Loading -> Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                CircularProgressIndicator(color = FlickoColors.Brand)
+            }
+            FollowListState.Hidden -> Message(
+                Icons.Filled.Lock,
+                stringResource(if (kind == "followers") R.string.follow_hiddenFollowers else R.string.follow_hiddenFollowing),
+            )
+            FollowListState.Failed -> Message(Icons.Filled.People, stringResource(R.string.error_generic))
+            is FollowListState.Loaded -> if (current.users.isEmpty()) {
+                Message(
+                    Icons.Filled.People,
+                    stringResource(if (kind == "followers") R.string.follow_emptyFollowers else R.string.follow_emptyFollowing),
+                )
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    items(current.users, key = { it.id }) { user ->
+                        FollowRow(user, onOpenProfile)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Message(icon: ImageVector, text: String) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = FlickoColors.Brand, modifier = Modifier.size(40.dp))
+        Text(
+            text,
+            color = FlickoColors.TextSecondary,
+            fontSize = 15.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+    }
+}
+
+@Composable
+private fun FollowRow(user: UserProfile, onOpenProfile: (String) -> Unit) {
+    val store = LocalAppStore.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onOpenProfile(user.id) }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Avatar(user = user, size = 48.dp)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    user.shownName,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (user.isVerified) {
+                    Icon(
+                        imageVector = Icons.Filled.Verified,
+                        contentDescription = null,
+                        tint = FlickoColors.Verified,
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .size(14.dp),
+                    )
+                }
+            }
+            Text("@" + user.username, color = FlickoColors.TextSecondary, fontSize = 13.sp, maxLines = 1)
+        }
+        if (user.id != store.myId) {
+            val following = store.isFollowing(user.id)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .width(104.dp)
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (following) FlickoColors.SurfaceRaised else FlickoColors.Brand)
+                    .clickable {
+                        store.rememberUser(user)
+                        store.toggleFollow(user.id)
+                    },
+            ) {
+                Text(
+                    stringResource(if (following) R.string.profile_followingState else R.string.action_follow),
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}

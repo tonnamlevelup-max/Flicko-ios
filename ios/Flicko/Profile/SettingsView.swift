@@ -9,6 +9,9 @@ struct SettingsView: View {
     @State private var selectedLanguage: AppLanguage = .english
     @AppStorage(BackgroundRefresh.enabledKey) private var backgroundCheck: Bool = true
     @State private var cacheBytes: Int64 = -1
+    @State private var showFollowing: Bool = true
+    @State private var showFollowers: Bool = true
+    @State private var privacyLoaded: Bool = false
 
     var body: some View {
         NavigationStack {
@@ -47,6 +50,21 @@ struct SettingsView: View {
                     } header: {
                         Text(loc.t("mod.section"))
                     }
+                }
+
+                Section {
+                    Toggle(isOn: $showFollowing) {
+                        Text(loc.t("privacy.showFollowing"))
+                    }
+                    .tint(Theme.brand)
+                    Toggle(isOn: $showFollowers) {
+                        Text(loc.t("privacy.showFollowers"))
+                    }
+                    .tint(Theme.brand)
+                } header: {
+                    Text(loc.t("privacy.title"))
+                } footer: {
+                    Text(loc.t("privacy.note"))
                 }
 
                 Section {
@@ -123,6 +141,34 @@ struct SettingsView: View {
             }
             .task {
                 await refreshCacheSize()
+            }
+            .onAppear {
+                showFollowing = store.me.showFollowing
+                showFollowers = store.me.showFollowers
+                privacyLoaded = true
+            }
+            .onChange(of: showFollowing) { _, _ in
+                savePrivacy()
+            }
+            .onChange(of: showFollowers) { _, _ in
+                savePrivacy()
+            }
+        }
+    }
+
+    /// บันทึกทันทีที่สลับ ถ้าไม่สำเร็จจะคืนค่าเดิม
+    private func savePrivacy() {
+        guard privacyLoaded else { return }
+        let following: Bool = showFollowing
+        let followers: Bool = showFollowers
+        guard following != store.me.showFollowing || followers != store.me.showFollowers else { return }
+        Task {
+            let ok: Bool = await store.setFollowPrivacy(showFollowing: following, showFollowers: followers)
+            if !ok {
+                privacyLoaded = false
+                showFollowing = store.me.showFollowing
+                showFollowers = store.me.showFollowers
+                privacyLoaded = true
             }
         }
     }

@@ -247,3 +247,11 @@ stats.last7	%@ views in the last 7 days	7 วันล่าสุด %@ วิ�
 stats.newFollowers7	+%@ new followers this week	ผู้ติดตามใหม่ +%@ คนในสัปดาห์นี้
 stats.topVideos	Top videos	คลิปยอดนิยม
 stats.note	Daily views are counted from version 0.7.0 onward (Thailand time).	ยอดวิวรายวันเริ่มนับตั้งแต่เวอร์ชัน 0.7.0 (เวลาประเทศไทย)
+follow.hiddenFollowers	This account keeps its followers list private.	บัญชีนี้ซ่อนรายชื่อผู้ติดตามไว้
+follow.hiddenFollowing	This account keeps its following list private.	บัญชีนี้ซ่อนรายชื่อที่กำลังติดตามไว้
+follow.emptyFollowers	No followers yet.	ยังไม่มีผู้ติดตาม
+follow.emptyFollowing	Not following anyone yet.	ยังไม่ได้ติดตามใคร
+privacy.title	Privacy	ความเป็นส่วนตัว
+privacy.showFollowing	Show my following list	ให้คนอื่นดูรายชื่อที่ฉันติดตาม
+privacy.showFollowers	Show my followers list	ให้คนอื่นดูรายชื่อผู้ติดตามของฉัน
+privacy.note	When off, others still see the numbers but not the names. You can always see your own lists.	ถ้าปิด คนอื่นยังเห็นตัวเลข แต่ไม่เห็นรายชื่อ ส่วนคุณดูของตัวเองได้เสมอ

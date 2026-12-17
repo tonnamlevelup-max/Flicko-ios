@@ -4,6 +4,7 @@ import SwiftUI
 enum FeedRoute: Hashable, Identifiable {
     case tag(String)
     case sound(title: String, artist: String, hue: Double)
+    case follows(userID: String, kind: FollowListKind)
 
     var id: String {
         switch self {
@@ -11,6 +12,8 @@ enum FeedRoute: Hashable, Identifiable {
             return "tag:" + tag
         case .sound(let title, let artist, _):
             return "sound:" + title + "|" + artist
+        case .follows(let userID, let kind):
+            return "follows:" + userID + "|" + kind.rawValue
         }
     }
 
@@ -40,6 +43,8 @@ struct FeedRouteView: View {
             TagView(tag: tag)
         case .sound(let title, let artist, let hue):
             SoundView(title: title, artist: artist, hue: hue)
+        case .follows(let userID, let kind):
+            FollowListView(userID: userID, kind: kind)
         }
     }
 }

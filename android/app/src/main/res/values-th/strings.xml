@@ -249,4 +249,12 @@
     <string name="stats_newFollowers7" formatted="true">ผู้ติดตามใหม่ +%1$s คนในสัปดาห์นี้</string>
     <string name="stats_topVideos">คลิปยอดนิยม</string>
     <string name="stats_note">ยอดวิวรายวันเริ่มนับตั้งแต่เวอร์ชัน 0.7.0 (เวลาประเทศไทย)</string>
+    <string name="follow_hiddenFollowers">บัญชีนี้ซ่อนรายชื่อผู้ติดตามไว้</string>
+    <string name="follow_hiddenFollowing">บัญชีนี้ซ่อนรายชื่อที่กำลังติดตามไว้</string>
+    <string name="follow_emptyFollowers">ยังไม่มีผู้ติดตาม</string>
+    <string name="follow_emptyFollowing">ยังไม่ได้ติดตามใคร</string>
+    <string name="privacy_title">ความเป็นส่วนตัว</string>
+    <string name="privacy_showFollowing">ให้คนอื่นดูรายชื่อที่ฉันติดตาม</string>
+    <string name="privacy_showFollowers">ให้คนอื่นดูรายชื่อผู้ติดตามของฉัน</string>
+    <string name="privacy_note">ถ้าปิด คนอื่นยังเห็นตัวเลข แต่ไม่เห็นรายชื่อ ส่วนคุณดูของตัวเองได้เสมอ</string>
 </resources>

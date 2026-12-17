@@ -354,9 +354,15 @@ struct ProfileHeader: View {
                 }
             }
             HStack(spacing: 0) {
-                stat(value: store.followingCount(userID), label: loc.t("profile.following"))
+                NavigationLink(value: FeedRoute.follows(userID: userID, kind: .following)) {
+                    stat(value: store.followingCount(userID), label: loc.t("profile.following"))
+                }
+                .buttonStyle(.plain)
                 divider
-                stat(value: store.followerCount(userID), label: loc.t("profile.followers"))
+                NavigationLink(value: FeedRoute.follows(userID: userID, kind: .followers)) {
+                    stat(value: store.followerCount(userID), label: loc.t("profile.followers"))
+                }
+                .buttonStyle(.plain)
                 divider
                 stat(value: store.totalLikes(userID), label: loc.t("profile.likes"))
             }

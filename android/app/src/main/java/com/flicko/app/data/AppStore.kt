@@ -329,6 +329,45 @@ class AppStore(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ---------- Follow lists ----------
+
+    /** รายชื่อ kind = "followers" | "following" (Hidden = เจ้าของปิดไว้) */
+    suspend fun followList(userId: String, kind: String): FollowListState {
+        val client = api ?: return FollowListState.Failed
+        return try {
+            val array = org.json.JSONArray(
+                client.rpcText("follow_list", JSONObject().put("p_user", userId).put("p_kind", kind)),
+            )
+            val list = (0 until array.length()).mapNotNull { runCatching { UserProfile.fromJson(array.getJSONObject(it)) }.getOrNull() }
+            list.forEach { user ->
+                val cached = users[user.id]
+                // อัปเดตสถานะติดตามจากเซิร์ฟเวอร์ แต่เก็บตัวเลขที่โหลดไว้แล้ว
+                users[user.id] = cached?.copy(followedByMe = user.followedByMe) ?: user
+            }
+            FollowListState.Loaded(list)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            if (e.message.orEmpty().contains("FLICKO_LIST_HIDDEN", ignoreCase = true)) FollowListState.Hidden else FollowListState.Failed
+        }
+    }
+
+    /** ตั้งค่าให้คนอื่นดูรายชื่อของเราได้ไหม */
+    suspend fun setFollowPrivacy(showFollowing: Boolean, showFollowers: Boolean): Boolean {
+        val client = api ?: return false
+        return try {
+            client.rpc(
+                "set_follow_privacy",
+                JSONObject().put("p_show_following", showFollowing).put("p_show_followers", showFollowers),
+            )
+            users[myId] = me.copy(showFollowing = showFollowing, showFollowers = showFollowers)
+            true
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            toastRes = R.string.error_generic
+            false
+        }
+    }
+
     // ---------- Creator stats ----------
 
     /** คืน null ถ้าโหลดไม่ได้ */

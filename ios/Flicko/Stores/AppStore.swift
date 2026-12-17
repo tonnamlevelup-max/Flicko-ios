@@ -308,6 +308,54 @@ final class AppStore: ObservableObject {
         }
     }
 
+    // MARK: - Follow lists
+
+    /// รายชื่อผู้ติดตาม / กำลังติดตาม (.hidden = เจ้าของปิดไว้)
+    func followList(of userID: String, kind: FollowListKind) async -> FollowListState {
+        do {
+            let data: Data = try await api.rpcData(
+                "follow_list",
+                body: JSONBody.make(["p_user": userID, "p_kind": kind.rawValue])
+            )
+            let list: [UserProfile] = try FlexibleDate.makeDecoder().decode([UserProfile].self, from: data)
+            for user in list {
+                if var cached = users[user.id] {
+                    // อัปเดตสถานะติดตามจากเซิร์ฟเวอร์ แต่เก็บตัวเลขที่โหลดไว้แล้ว
+                    cached.followedByMe = user.followedByMe
+                    users[user.id] = cached
+                } else {
+                    users[user.id] = user
+                }
+            }
+            return .loaded(list)
+        } catch let error as APIError {
+            if error.serverMessage.lowercased().contains("flicko_list_hidden") {
+                return .hidden
+            }
+            return error == .cancelled ? .loading : .failed
+        } catch {
+            return .failed
+        }
+    }
+
+    /// ตั้งค่าให้คนอื่นดูรายชื่อของเราได้ไหม
+    func setFollowPrivacy(showFollowing: Bool, showFollowers: Bool) async -> Bool {
+        do {
+            try await api.rpc("set_follow_privacy", body: JSONBody.make([
+                "p_show_following": showFollowing,
+                "p_show_followers": showFollowers
+            ]))
+            var profile: UserProfile = me
+            profile.showFollowing = showFollowing
+            profile.showFollowers = showFollowers
+            users[myID] = profile
+            return true
+        } catch {
+            toastKey = "error.generic"
+            return false
+        }
+    }
+
     // MARK: - Creator stats
 
     /// คืน nil ถ้าโหลดไม่ได้

@@ -17,6 +17,9 @@ struct UserProfile: Identifiable, Codable, Equatable, Hashable {
     var onboarded: Bool
     var followedByMe: Bool
     var blockedByMe: Bool
+    /// ให้คนอื่นดูรายชื่อ กำลังติดตาม / ผู้ติดตาม ได้ไหม
+    var showFollowing: Bool = true
+    var showFollowers: Bool = true
 
     init(
         id: String,
@@ -60,6 +63,8 @@ struct UserProfile: Identifiable, Codable, Equatable, Hashable {
         case onboarded
         case followedByMe = "followed_by_me"
         case blockedByMe = "blocked_by_me"
+        case showFollowing = "show_following"
+        case showFollowers = "show_followers"
     }
 
     init(from decoder: Decoder) throws {
@@ -77,6 +82,8 @@ struct UserProfile: Identifiable, Codable, Equatable, Hashable {
         onboarded = try c.decodeIfPresent(Bool.self, forKey: .onboarded) ?? true
         followedByMe = try c.decodeIfPresent(Bool.self, forKey: .followedByMe) ?? false
         blockedByMe = try c.decodeIfPresent(Bool.self, forKey: .blockedByMe) ?? false
+        showFollowing = try c.decodeIfPresent(Bool.self, forKey: .showFollowing) ?? true
+        showFollowers = try c.decodeIfPresent(Bool.self, forKey: .showFollowers) ?? true
     }
 
     /// ชื่อที่แสดง ถ้าว่างใช้ username

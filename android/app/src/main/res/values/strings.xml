@@ -250,4 +250,12 @@
     <string name="stats_newFollowers7" formatted="true">+%1$s new followers this week</string>
     <string name="stats_topVideos">Top videos</string>
     <string name="stats_note">Daily views are counted from version 0.7.0 onward (Thailand time).</string>
+    <string name="follow_hiddenFollowers">This account keeps its followers list private.</string>
+    <string name="follow_hiddenFollowing">This account keeps its following list private.</string>
+    <string name="follow_emptyFollowers">No followers yet.</string>
+    <string name="follow_emptyFollowing">Not following anyone yet.</string>
+    <string name="privacy_title">Privacy</string>
+    <string name="privacy_showFollowing">Show my following list</string>
+    <string name="privacy_showFollowers">Show my followers list</string>
+    <string name="privacy_note">When off, others still see the numbers but not the names. You can always see your own lists.</string>
 </resources>
