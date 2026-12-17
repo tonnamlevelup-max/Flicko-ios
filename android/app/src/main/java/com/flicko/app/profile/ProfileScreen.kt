@@ -1,0 +1,352 @@
+package com.flicko.app.profile
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.VideoCall
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.flicko.app.R
+import com.flicko.app.data.AppStore
+import com.flicko.app.data.LocalAppStore
+import com.flicko.app.data.Video
+import com.flicko.app.ui.Avatar
+import com.flicko.app.ui.CountFormatter
+import com.flicko.app.ui.FlickoColors
+import com.flicko.app.ui.SimpleTopBar
+import com.flicko.app.ui.VideoGridCell
+
+enum class ProfileTab { Videos, Liked, Saved }
+
+/** หน้าโปรไฟล์ (ของฉัน และของคนอื่น) */
+@Composable
+fun ProfileScreen(
+    userId: String,
+    onBack: (() -> Unit)?,
+    onOpenFeed: (List<Video>, Int) -> Unit,
+    onEditProfile: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    val store = LocalAppStore.current
+    val isMe = userId == AppStore.ME_ID
+    val profile = store.user(userId)
+    var tab by rememberSaveable { mutableStateOf(ProfileTab.Videos) }
+
+    val gridVideos: List<Video> = when (tab) {
+        ProfileTab.Videos -> store.videosOf(userId)
+        ProfileTab.Liked -> store.likedVideos
+        ProfileTab.Saved -> store.savedVideos
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
+        SimpleTopBar(
+            title = profile?.displayName ?: "",
+            onBack = onBack,
+            backDescription = stringResource(R.string.common_back),
+            actions = {
+                if (isMe) {
+                    IconButton(onClick = onSettings) {
+                        Icon(
+                            imageVector = Icons.Outlined.Settings,
+                            contentDescription = stringResource(R.string.settings_title),
+                            tint = Color.White,
+                        )
+                    }
+                }
+            },
+        )
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                ProfileHeader(
+                    userId = userId,
+                    isMe = isMe,
+                    onEditProfile = onEditProfile,
+                    onSettings = onSettings,
+                )
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                ProfileTabs(isMe = isMe, selected = tab, onSelect = { tab = it })
+            }
+            if (gridVideos.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    EmptyGrid(tab = tab, isMe = isMe)
+                }
+            } else {
+                items(gridVideos, key = { it.id }) { video ->
+                    VideoGridCell(video = video) {
+                        onOpenFeed(gridVideos, gridVideos.indexOf(video))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileHeader(
+    userId: String,
+    isMe: Boolean,
+    onEditProfile: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    val store = LocalAppStore.current
+    val profile = store.user(userId)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, bottom = 18.dp),
+    ) {
+        Avatar(user = profile, size = 96.dp)
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "@" + (profile?.username ?: ""),
+                color = Color.White,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (profile?.isVerified == true) {
+                Icon(
+                    imageVector = Icons.Filled.Verified,
+                    contentDescription = null,
+                    tint = FlickoColors.BrandSecondary,
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .size(16.dp),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Stat(store.followingCount(userId), stringResource(R.string.profile_following))
+            StatDivider()
+            Stat(store.followerCount(userId), stringResource(R.string.profile_followers))
+            StatDivider()
+            Stat(store.totalLikes(userId), stringResource(R.string.profile_likes))
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (isMe) {
+                SecondaryButton(stringResource(R.string.profile_edit), onClick = onEditProfile)
+                SecondaryButton(stringResource(R.string.settings_title), onClick = onSettings)
+            } else {
+                val following = store.isFollowing(userId)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .width(150.dp)
+                        .height(42.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (following) FlickoColors.SurfaceRaised else FlickoColors.Brand)
+                        .clickable { store.toggleFollow(userId) },
+                ) {
+                    Text(
+                        text = stringResource(if (following) R.string.profile_followingState else R.string.profile_follow),
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                SecondaryButton(stringResource(R.string.profile_message), enabled = false, onClick = {})
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        val bio = profile?.bio.orEmpty()
+        Text(
+            text = when {
+                bio.isNotEmpty() -> bio
+                isMe -> stringResource(R.string.profile_noBioMe)
+                else -> stringResource(R.string.profile_noBio)
+            },
+            color = if (bio.isNotEmpty()) Color.White else FlickoColors.TextTertiary,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 32.dp),
+        )
+    }
+}
+
+@Composable
+private fun Stat(value: Int, label: String) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.widthIn(min = 90.dp),
+    ) {
+        Text(
+            text = CountFormatter.compact(value),
+            color = Color.White,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(text = label, color = FlickoColors.TextSecondary, fontSize = 13.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun StatDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(14.dp)
+            .background(FlickoColors.Divider),
+    )
+}
+
+@Composable
+private fun SecondaryButton(title: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .height(42.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(FlickoColors.SurfaceRaised.copy(alpha = if (enabled) 1f else 0.5f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 18.dp),
+    ) {
+        Text(
+            text = title,
+            color = if (enabled) Color.White else FlickoColors.TextTertiary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+@Composable
+private fun ProfileTabs(isMe: Boolean, selected: ProfileTab, onSelect: (ProfileTab) -> Unit) {
+    val tabs = if (isMe) ProfileTab.entries.toList() else listOf(ProfileTab.Videos)
+    Column {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            tabs.forEach { item ->
+                val isSelected = item == selected
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onSelect(item) }
+                        .padding(top = 10.dp),
+                ) {
+                    Icon(
+                        imageVector = tabIcon(item),
+                        contentDescription = stringResource(tabTitle(item)),
+                        tint = if (isSelected) Color.White else FlickoColors.TextTertiary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(44.dp)
+                            .height(2.dp)
+                            .background(if (isSelected) Color.White else Color.Transparent),
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(FlickoColors.Divider),
+        )
+    }
+}
+
+private fun tabIcon(tab: ProfileTab): ImageVector = when (tab) {
+    ProfileTab.Videos -> Icons.Filled.GridOn
+    ProfileTab.Liked -> Icons.Outlined.FavoriteBorder
+    ProfileTab.Saved -> Icons.Outlined.BookmarkBorder
+}
+
+private fun tabTitle(tab: ProfileTab): Int = when (tab) {
+    ProfileTab.Videos -> R.string.profile_tab_videos
+    ProfileTab.Liked -> R.string.profile_tab_liked
+    ProfileTab.Saved -> R.string.profile_tab_saved
+}
+
+@Composable
+private fun EmptyGrid(tab: ProfileTab, isMe: Boolean) {
+    val title = when (tab) {
+        ProfileTab.Videos -> if (isMe) R.string.profile_empty_myVideos else R.string.profile_empty_userVideos
+        ProfileTab.Liked -> R.string.profile_empty_liked
+        ProfileTab.Saved -> R.string.profile_empty_saved
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 56.dp, start = 32.dp, end = 32.dp),
+    ) {
+        Icon(
+            imageVector = if (tab == ProfileTab.Videos) Icons.Outlined.VideoCall else tabIcon(tab),
+            contentDescription = null,
+            tint = FlickoColors.TextTertiary,
+            modifier = Modifier.size(40.dp),
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = stringResource(title),
+            color = Color.White,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        )
+        if (isMe && tab == ProfileTab.Videos) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.profile_empty_myVideosBody),
+                color = FlickoColors.TextSecondary,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}

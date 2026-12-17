@@ -1,0 +1,32 @@
+import SwiftUI
+import AVFoundation
+
+@main
+struct FlickoApp: App {
+    @StateObject private var store = AppStore()
+    @StateObject private var localizer = Localizer()
+
+    init() {
+        AudioSessionConfigurator.configure()
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(store)
+                .environmentObject(localizer)
+                .environment(\.locale, localizer.locale)
+                .preferredColorScheme(.dark)
+                .tint(Theme.brand)
+        }
+    }
+}
+
+enum AudioSessionConfigurator {
+    /// ให้เสียงคลิปดังแม้เปิดโหมดเงียบ แบบเดียวกับแอปวิดีโอสั้นทั่วไป
+    static func configure() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .moviePlayback, options: [])
+        try? session.setActive(true)
+    }
+}

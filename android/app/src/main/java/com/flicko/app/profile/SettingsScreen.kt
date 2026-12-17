@@ -1,0 +1,114 @@
+package com.flicko.app.profile
+
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.os.LocaleListCompat
+import com.flicko.app.BuildConfig
+import com.flicko.app.R
+import com.flicko.app.ui.FlickoColors
+import com.flicko.app.ui.SimpleTopBar
+
+/** ภาษาในแอป ค่าเริ่มต้นเป็นอังกฤษ */
+enum class AppLanguage(val tag: String, val nativeName: String) {
+    English("en", "English"),
+    Thai("th", "ไทย"),
+}
+
+object LanguageManager {
+    fun current(): AppLanguage {
+        val tag = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+        return if (tag.startsWith("th")) AppLanguage.Thai else AppLanguage.English
+    }
+
+    /** ตั้งเป็นอังกฤษถ้ายังไม่เคยเลือกภาษา (เรียกตอนเปิดแอป) */
+    fun ensureDefault() {
+        if (AppCompatDelegate.getApplicationLocales().isEmpty) {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(AppLanguage.English.tag))
+        }
+    }
+
+    fun set(language: AppLanguage) {
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language.tag))
+    }
+}
+
+@Composable
+fun SettingsScreen(onClose: () -> Unit) {
+    val selected = LanguageManager.current()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(FlickoColors.Surface),
+    ) {
+        SimpleTopBar(
+            title = stringResource(R.string.settings_title),
+            onBack = onClose,
+            backDescription = stringResource(R.string.common_back),
+        )
+        SectionHeader(stringResource(R.string.settings_language))
+        AppLanguage.entries.forEach { language ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { if (language != selected) LanguageManager.set(language) }
+                    .padding(horizontal = 8.dp),
+            ) {
+                RadioButton(
+                    selected = language == selected,
+                    onClick = { if (language != selected) LanguageManager.set(language) },
+                    colors = RadioButtonDefaults.colors(selectedColor = FlickoColors.Brand),
+                )
+                Text(text = language.nativeName, color = Color.White, fontSize = 16.sp)
+            }
+        }
+        HorizontalDivider(color = FlickoColors.Divider, modifier = Modifier.padding(top = 8.dp))
+        SectionHeader(stringResource(R.string.settings_about))
+        InfoRow(stringResource(R.string.settings_version), "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        InfoRow(stringResource(R.string.settings_phase), stringResource(R.string.settings_phaseValue))
+    }
+}
+
+@Composable
+private fun SectionHeader(text: String) {
+    Text(
+        text = text.uppercase(),
+        color = FlickoColors.TextTertiary,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 6.dp),
+    )
+}
+
+@Composable
+private fun InfoRow(title: String, value: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+    ) {
+        Text(text = title, color = Color.White, fontSize = 16.sp)
+        Spacer(modifier = Modifier.weight(1f))
+        Text(text = value, color = FlickoColors.TextSecondary, fontSize = 15.sp)
+    }
+}

@@ -1,0 +1,20 @@
+# iOS (สร้างใหม่ทุกครั้งด้วย xcodegen)
+ios/Flicko.xcodeproj/
+ios/Flicko/Info.plist
+ios/build/
+ios/Payload/
+*.ipa
+DerivedData/
+.DS_Store
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+.idea/
+*.iml
+
+# Python
+__pycache__/

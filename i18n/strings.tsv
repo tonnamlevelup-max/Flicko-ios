@@ -1,0 +1,69 @@
+key	en	th
+tab.home	Home	หน้าหลัก
+tab.discover	Discover	ค้นหา
+tab.inbox	Inbox	กล่องข้อความ
+tab.profile	Profile	โปรไฟล์
+feed.following	Following	กำลังติดตาม
+feed.forYou	For You	สำหรับคุณ
+feed.followingEmpty.title	No videos from people you follow yet	ยังไม่มีคลิปจากคนที่คุณติดตาม
+feed.followingEmpty.body	Follow creators on For You and their videos will show up here.	กดติดตามครีเอเตอร์ในหน้าสำหรับคุณ แล้วคลิปของเขาจะมาอยู่ที่นี่
+feed.followingEmpty.action	Go to For You	ไปหน้าสำหรับคุณ
+action.follow	Follow	ติดตาม
+action.like	Like	ถูกใจ
+action.comment	Comments	ความคิดเห็น
+action.save	Save	บันทึก
+action.share	Share	แชร์
+share.text	Watch @%@ on Flicko: %@	ดูคลิปของ @%@ บน Flicko: %@
+comments.title	%@ comments	%@ ความคิดเห็น
+comments.empty	No comments yet. Start the conversation!	ยังไม่มีความคิดเห็น เริ่มคุยกันเลย!
+comments.placeholder	Add a comment…	เพิ่มความคิดเห็น…
+comments.reply	Reply	ตอบกลับ
+comments.replyingTo	Replying to @%@	กำลังตอบกลับ @%@
+comments.send	Send	ส่ง
+common.cancel	Cancel	ยกเลิก
+common.close	Close	ปิด
+common.back	Back	ย้อนกลับ
+common.done	Done	เสร็จ
+common.save	Save	บันทึก
+create.title	Create	สร้างคลิป
+create.body	Camera recording, editing and posting arrive in Phase 3.	การอัดวิดีโอ ตัดต่อ และโพสต์คลิป จะมาในเฟส 3
+discover.searchPlaceholder	Search users, hashtags, videos	ค้นหาผู้ใช้ แฮชแท็ก คลิป
+discover.trending	Trending hashtags	แฮชแท็กมาแรง
+discover.creators	Suggested creators	ครีเอเตอร์แนะนำ
+discover.popular	Popular videos	คลิปยอดนิยม
+discover.users	Users	ผู้ใช้
+discover.hashtags	Hashtags	แฮชแท็ก
+discover.videos	Videos	คลิป
+discover.noResults	No results for “%@”	ไม่พบผลลัพธ์สำหรับ “%@”
+discover.videoCount	%@ videos	%@ คลิป
+discover.followerCount	%@ followers	ผู้ติดตาม %@ คน
+edit.name	Name	ชื่อ
+edit.username	Username	ชื่อผู้ใช้
+edit.usernameRule	2–24 characters: a–z, 0–9, dot and underscore	2–24 ตัวอักษร: a–z, 0–9, จุด และขีดล่าง
+edit.bio	Bio	แนะนำตัว
+edit.changeColor	Tap the photo to change its color	แตะรูปเพื่อเปลี่ยนสี
+inbox.empty.title	Your inbox is quiet	กล่องข้อความยังเงียบอยู่
+inbox.empty.body	Likes, comments, new followers and messages will show up here in Phase 4.	การแจ้งเตือนไลก์ ความคิดเห็น ผู้ติดตามใหม่ และข้อความ จะมาในเฟส 4
+profile.edit	Edit profile	แก้ไขโปรไฟล์
+profile.follow	Follow	ติดตาม
+profile.followingState	Following	กำลังติดตาม
+profile.message	Message	ข้อความ
+profile.following	Following	กำลังติดตาม
+profile.followers	Followers	ผู้ติดตาม
+profile.likes	Likes	ถูกใจ
+profile.noBio	No bio yet.	ยังไม่มีคำแนะนำตัว
+profile.noBioMe	Tap Edit profile to add a bio.	แตะ แก้ไขโปรไฟล์ เพื่อเพิ่มคำแนะนำตัว
+profile.tab.videos	Videos	คลิป
+profile.tab.liked	Liked	ที่ถูกใจ
+profile.tab.saved	Saved	ที่บันทึกไว้
+profile.empty.myVideos	Share your first video	แชร์คลิปแรกของคุณ
+profile.empty.myVideosBody	Posting videos arrives in Phase 3.	การโพสต์คลิปจะมาในเฟส 3
+profile.empty.userVideos	No videos yet	ยังไม่มีคลิป
+profile.empty.liked	Videos you like will appear here	คลิปที่คุณกดถูกใจจะแสดงที่นี่
+profile.empty.saved	Videos you save will appear here	คลิปที่คุณบันทึกจะแสดงที่นี่
+settings.title	Settings	การตั้งค่า
+settings.language	Language	ภาษา
+settings.about	About	เกี่ยวกับ
+settings.version	Version	เวอร์ชัน
+settings.phase	Build	รุ่นทดสอบ
+settings.phaseValue	Phase 1 · demo data	เฟส 1 · ข้อมูลตัวอย่าง

@@ -1,0 +1,97 @@
+name: Preview on Appetize
+
+# กด Run workflow แล้วเลือก ios หรือ android
+# ต้องมี secret: APPETIZE_TOKEN
+# (ไม่บังคับ) ตั้ง Variables: APPETIZE_IOS_KEY / APPETIZE_ANDROID_KEY = public key ของแอปเดิม
+#   ถ้าตั้งไว้ จะอัปเดตแอปเดิม (ลิงก์เดิม) ถ้าไม่ตั้ง จะสร้างแอปใหม่ทุกครั้ง
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Platform"
+        type: choice
+        options: [ios, android]
+        default: ios
+
+jobs:
+  ios:
+    if: ${{ inputs.platform == 'ios' }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 16.4
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
+
+      - name: Check localization keys
+        run: python3 scripts/check_strings.py ios
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build for iOS Simulator
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Flicko.xcodeproj \
+            -scheme Flicko \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/Build/Products/Debug-iphonesimulator/Flicko.app
+
+      - name: Zip .app
+        working-directory: ios/build/Build/Products/Debug-iphonesimulator
+        run: zip -qry "$GITHUB_WORKSPACE/Flicko-sim.zip" Flicko.app
+
+      - name: Upload to Appetize
+        env:
+          APPETIZE_TOKEN: ${{ secrets.APPETIZE_TOKEN }}
+          APP_KEY: ${{ vars.APPETIZE_IOS_KEY }}
+        run: bash scripts/appetize_upload.sh ios Flicko-sim.zip
+
+      - name: Upload build log (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-build-log
+          path: ios/build.log
+
+  android:
+    if: ${{ inputs.platform == 'android' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Check localization keys
+        run: python3 scripts/check_strings.py android
+
+      - name: Build debug APK
+        working-directory: android
+        run: gradle assembleDebug --stacktrace
+
+      - name: Upload to Appetize
+        env:
+          APPETIZE_TOKEN: ${{ secrets.APPETIZE_TOKEN }}
+          APP_KEY: ${{ vars.APPETIZE_ANDROID_KEY }}
+        run: bash scripts/appetize_upload.sh android android/app/build/outputs/apk/debug/app-debug.apk

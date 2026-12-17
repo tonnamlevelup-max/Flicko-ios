@@ -1,0 +1,102 @@
+package com.flicko.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.flicko.app.data.UserProfile
+
+/** สีของแบรนด์ Flicko (ของเราเอง) */
+object FlickoColors {
+    val Brand = Color(0xFFFF5A36)          // Vermilion
+    val BrandSecondary = Color(0xFF8B5CF6) // Violet
+    val BrandPink = Color(0xFFE03E8C)      // Magenta
+    val Saved = Color(0xFFFFC53D)          // Amber
+    val Background = Color.Black
+    val Surface = Color(0xFF141414)
+    val SurfaceRaised = Color(0xFF242424)
+    val Divider = Color.White.copy(alpha = 0.1f)
+    val TextSecondary = Color.White.copy(alpha = 0.6f)
+    val TextTertiary = Color.White.copy(alpha = 0.4f)
+
+    val BrandGradient: Brush = Brush.linearGradient(listOf(BrandSecondary, BrandPink, Brand))
+}
+
+@Composable
+fun FlickoTheme(content: @Composable () -> Unit) {
+    val scheme = darkColorScheme(
+        primary = FlickoColors.Brand,
+        onPrimary = Color.White,
+        secondary = FlickoColors.BrandSecondary,
+        background = FlickoColors.Background,
+        onBackground = Color.White,
+        surface = FlickoColors.Surface,
+        onSurface = Color.White,
+        surfaceVariant = FlickoColors.SurfaceRaised,
+        onSurfaceVariant = FlickoColors.TextSecondary,
+    )
+    MaterialTheme(colorScheme = scheme, content = content)
+}
+
+/** รูปโปรไฟล์แบบตัวอักษรย่อบนพื้นไล่สี (เฟส 1 ยังไม่มีรูปจริง) */
+@Composable
+fun Avatar(user: UserProfile?, size: Dp, modifier: Modifier = Modifier) {
+    val hue = user?.avatarHue ?: 0.6f
+    val second = (hue + 0.12f) % 1f
+    val top = Color.hsv(hue * 360f, 0.62f, 0.95f)
+    val bottom = Color.hsv(second * 360f, 0.75f, 0.72f)
+    val initial = (user?.displayName ?: "?").take(1).uppercase()
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Brush.linearGradient(listOf(top, bottom))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = initial,
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = (size.value * 0.42f).sp,
+        )
+    }
+}
+
+/** ใส่ไว้บนหน้าที่ซ้อนทับ เพื่อไม่ให้การแตะทะลุลงไปหน้าข้างล่าง */
+fun Modifier.blockTouchesBelow(): Modifier = this.pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            awaitPointerEvent()
+        }
+    }
+}
+
+object CountFormatter {
+    /** 999 → "999", 12_300 → "12.3K", 1_250_000 → "1.3M" */
+    fun compact(value: Int): String {
+        return when {
+            value >= 1_000_000 -> trimmed(value / 1_000_000.0) + "M"
+            value >= 10_000 -> trimmed(value / 1_000.0) + "K"
+            else -> value.toString()
+        }
+    }
+
+    private fun trimmed(value: Double): String {
+        val text = String.format(java.util.Locale.US, "%.1f", value)
+        return if (text.endsWith(".0")) text.dropLast(2) else text
+    }
+}

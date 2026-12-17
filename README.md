@@ -1,0 +1,97 @@
+# Flicko
+
+แอปวิดีโอสั้นแนวตั้ง (iOS + Android) แบรนด์ของเราเอง ชื่อ โลโก้ สี และไอคอน ออกแบบใหม่ทั้งหมด
+
+| | iOS | Android |
+|---|---|---|
+| ภาษา / UI | Swift 5 + SwiftUI | Kotlin + Jetpack Compose |
+| โปรเจกต์ | XcodeGen (`ios/project.yml`) | Gradle (`android/`) |
+| ขั้นต่ำ | iOS 17 | Android 8.0 (API 26) |
+| Build | GitHub Actions `macos-15` / Xcode 16.4 | GitHub Actions `ubuntu-latest` |
+| ไฟล์ที่ได้ | `.ipa` แบบ unsigned → Sideloadly | `.apk` (debug) ติดตั้งได้ทันที |
+| เวอร์ชันปัจจุบัน | **0.1.0 (1)** | **0.1.0 (1)** |
+
+---
+
+## โครงสร้าง
+
+```
+Flicko/
+├─ .github/workflows/
+│  ├─ build-ipa.yml      # iOS → IPA (unsigned)
+│  ├─ build-apk.yml      # Android → APK
+│  └─ preview.yml        # Simulator/APK → Appetize (ใช้ secret APPETIZE_TOKEN)
+├─ i18n/strings.tsv      # ข้อความ 2 ภาษา (แหล่งเดียว แก้ที่นี่ที่เดียว)
+├─ scripts/
+│  ├─ gen_strings.py     # สร้างไฟล์ข้อความของ iOS + Android จาก strings.tsv
+│  ├─ check_strings.py   # เช็ก key ซ้ำ / en-th ไม่ครบ / key ที่โค้ดใช้แต่ไม่มี (CI รันทุกครั้ง)
+│  └─ appetize_upload.sh
+├─ ios/
+│  ├─ project.yml        # ← เลขเวอร์ชันอยู่ที่นี่
+│  └─ Flicko/ App, Core, Models, Stores, Feed, Comments, Profile, Discover, Inbox, Create, Resources
+└─ android/
+   ├─ app/build.gradle.kts  # ← versionName / versionCode
+   └─ app/src/main/java/com/flicko/app/ feed, comments, profile, discover, inbox, create, data, ui
+```
+
+## วิธี build (ไม่ต้องมี Mac)
+
+1. สร้าง repo บน GitHub แล้วอัปโหลดทุกไฟล์ในโฟลเดอร์นี้ (รวม `.github`)
+2. แท็บ **Actions** → เลือก workflow → **Run workflow**
+   - **Build IPA (unsigned)** → ดาวน์โหลด artifact `Flicko-ipa-…` → แตก zip ได้ `.ipa` → ลงเครื่องด้วย Sideloadly + Apple ID ฟรี (หมดอายุทุก 7 วัน)
+   - **Build APK** → ดาวน์โหลด `Flicko-apk-…` → ติดตั้งบนมือถือ Android ได้เลย
+   - **Preview on Appetize** → เลือก `ios` หรือ `android` → ลิงก์จะขึ้นในหน้าสรุปของงาน (Summary)
+3. ตั้งค่า Appetize ครั้งแรก: Settings → Secrets and variables → Actions
+   - **Secrets** → `APPETIZE_TOKEN` = API token จาก appetize.io
+   - (ไม่บังคับ) **Variables** → `APPETIZE_IOS_KEY` / `APPETIZE_ANDROID_KEY` = public key ที่ได้จากการอัปโหลดครั้งแรก เพื่อให้ครั้งต่อไปอัปเดตลิงก์เดิม
+
+> push เข้า `main` ที่แก้ไฟล์ใน `ios/` หรือ `android/` จะ build ให้อัตโนมัติด้วย
+
+## แก้ข้อความ / เพิ่มภาษา
+
+1. แก้ `i18n/strings.tsv` (คอลัมน์ `key`, `en`, `th` คั่นด้วย Tab) ตัวแปรใช้ `%@`
+2. รัน `python3 scripts/gen_strings.py` (บน Windows ติดตั้ง Python แล้วรันใน PowerShell ได้)
+3. รัน `python3 scripts/check_strings.py` ต้องขึ้น `✓ strings OK`
+
+ภาษาเริ่มต้นของแอปคืออังกฤษ เปลี่ยนเป็นไทยได้ที่ โปรไฟล์ → การตั้งค่า → ภาษา
+
+---
+
+## แผนงาน
+
+| เฟส | เนื้อหา | สถานะ |
+|---|---|---|
+| **1** | หน้า For You (ปัด/เล่นอัตโนมัติ/วนซ้ำ/preload/แตะหยุด/แตะสองครั้งหัวใจ), Following/For You, ปุ่มด้านขวาครบ, แคปชัน+เพลงเลื่อนวิ่ง, คอมเมนต์ (ในเครื่อง), แถบล่าง, โปรไฟล์+แก้ไข, ค้นหาในข้อมูลตัวอย่าง, 2 ภาษา | ✅ ส่งแล้ว |
+| 2 | Supabase: สมัคร/ล็อกอิน (อีเมล + Google), ยืนยันอายุตอนสมัคร, โปรไฟล์ ฟีด ไลก์ ติดตาม บันทึก คอมเมนต์ จากเซิร์ฟเวอร์ | ถัดไป |
+| 3 | สร้างคลิป: กล้อง (กดค้าง/แตะ, หลายช่วง, สลับกล้อง, จับเวลา), เลือกจากคลัง, ตัดต่อพื้นฐาน, แคปชัน, บีบอัด + อัปโหลด, รายงาน/บล็อก/ซ่อนคลิป | |
+| 4 | Inbox: แจ้งเตือนในแอป (Realtime) + ข้อความส่วนตัว, ค้นหาจากเซิร์ฟเวอร์ | |
+
+## Backend: Supabase แพ็กเกจฟรี (ตรวจสอบ ธ.ค. 2026)
+
+| รายการ | ฟรี |
+|---|---|
+| ฐานข้อมูล | 500 MB |
+| พื้นที่ไฟล์ (วิดีโอ+รูป) | **1 GB** |
+| ขนาดไฟล์ต่อครั้ง | **50 MB** |
+| Egress (ข้อมูลที่โหลดออก) | 5 GB + 5 GB (cached) ต่อเดือน |
+| ผู้ใช้ที่ใช้งานต่อเดือน | 50,000 |
+| ข้อจำกัดอื่น | ไม่มีใครใช้ 1 สัปดาห์ → โปรเจกต์ถูกพัก (กด restore ได้), มีได้ 2 โปรเจกต์ |
+
+**พูดตรงๆ:** ข้อมูลผู้ใช้/ไลก์/คอมเมนต์ใช้แพ็กเกจฟรีได้สบาย แต่ **วิดีโอคือคอขวด** คลิป 30 วินาทีที่บีบแล้วประมาณ 3–6 MB → เก็บได้ราว 200–300 คลิป และดูได้ราว 1,500–3,000 ครั้ง/เดือน ก่อนชนเพดาน egress เหมาะสำหรับทดสอบกับเพื่อนกลุ่มเล็ก ถ้าจะเปิดให้คนทั่วไปใช้ ค่อยย้ายที่เก็บวิดีโอไปบริการที่ค่าโหลดออกถูก (ออกแบบโค้ดเฟส 2 ให้สลับที่เก็บวิดีโอได้)
+
+**ข้อจำกัดจาก Apple ID ฟรี:** ไม่มี Push Notification → แจ้งเตือนจะเป็นแบบในแอป (Supabase Realtime) ตอนเปิดแอปอยู่ · Sign in with Apple ใช้ไม่ได้ → ใช้อีเมล + Google
+
+### สิ่งที่ต้องเตรียมก่อนเริ่มเฟส 2
+
+1. สมัคร supabase.com (ใช้ GitHub ล็อกอินได้) → **New project** → ตั้งชื่อ `flicko`, ตั้งรหัสผ่านฐานข้อมูล (จดไว้), Region เลือก **Southeast Asia (Singapore)**
+2. Project Settings → **API** → จด `Project URL` และ `anon public key` (แอปจะให้กรอกในหน้าตั้งค่าแล้วเก็บใน Keychain/Keystore ไม่ฝังในโค้ดหรือ repo)
+3. Authentication → Providers → เปิด **Email** (เฟส 2 จะส่งไฟล์ SQL สร้างตาราง + Row Level Security + bucket ให้ คุณแค่วางใน SQL Editor แล้วกด Run)
+4. ถ้าจะใช้ Google: สร้าง OAuth Client ใน Google Cloud Console (iOS + Android + Web) — จะเขียนขั้นตอนทีละคลิกให้ตอนเฟส 2
+
+---
+
+## บันทึกการเปลี่ยนแปลง
+
+### 0.1.0 (1) — เฟส 1
+- โปรเจกต์ใหม่ทั้งหมด (iOS + Android + workflows 3 ไฟล์)
+- คลิปตัวอย่าง 6 คลิปฝังในแอป (สร้างขึ้นเอง ไม่มีลิขสิทธิ์คนอื่น) + ครีเอเตอร์สมมติ 6 คน 18 โพสต์

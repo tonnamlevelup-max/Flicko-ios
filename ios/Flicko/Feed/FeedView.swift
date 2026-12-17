@@ -1,0 +1,137 @@
+import SwiftUI
+import AVFoundation
+
+/// ฟีดแนวตั้ง ปัดขึ้นลงทีละคลิปแบบเต็มจอ
+struct FeedView: View {
+    let videos: [Video]
+    let isActive: Bool
+    var bottomInset: CGFloat = 0
+    var onOpenProfile: ((String) -> Void)? = nil
+
+    @StateObject private var pool = FeedPlayerPool()
+    @State private var currentID: String?
+    @State private var isVisible: Bool = false
+    private let startID: String?
+
+    init(
+        videos: [Video],
+        isActive: Bool,
+        startID: String? = nil,
+        bottomInset: CGFloat = 0,
+        onOpenProfile: ((String) -> Void)? = nil
+    ) {
+        self.videos = videos
+        self.isActive = isActive
+        self.startID = startID
+        self.bottomInset = bottomInset
+        self.onOpenProfile = onOpenProfile
+        _currentID = State(initialValue: startID ?? videos.first?.id)
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical) {
+                LazyVStack(spacing: 0) {
+                    ForEach(videos) { video in
+                        cell(for: video)
+                            .containerRelativeFrame([.horizontal, .vertical])
+                            .id(video.id)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $currentID)
+            .scrollIndicators(.hidden)
+            .background(Color.black)
+            .onAppear {
+                isVisible = true
+                if let startID = startID, startID != videos.first?.id {
+                    proxy.scrollTo(startID, anchor: .top)
+                }
+                syncPlayback()
+            }
+            .onDisappear {
+                isVisible = false
+                pool.pauseAll()
+            }
+            .onChange(of: currentID) { _, _ in
+                syncPlayback()
+            }
+            .onChange(of: isActive) { _, _ in
+                syncPlayback()
+            }
+            .onChange(of: videoIDs) { _, newIDs in
+                if let id = currentID, newIDs.contains(id) {
+                    syncPlayback()
+                } else {
+                    currentID = newIDs.first
+                }
+            }
+        }
+    }
+
+    private var videoIDs: [String] {
+        videos.map { $0.id }
+    }
+
+    private func cell(for video: Video) -> some View {
+        let isCurrent: Bool = video.id == currentID
+        let isPaused: Bool = isCurrent && pool.isUserPaused
+        return VideoCell(
+            video: video,
+            player: pool.players[video.id],
+            isCurrent: isCurrent,
+            isPaused: isPaused,
+            isPlaying: isCurrent && !pool.isUserPaused && isActive,
+            bottomInset: bottomInset,
+            onTogglePause: { pool.togglePause() },
+            onOpenProfile: onOpenProfile
+        )
+    }
+
+    private func syncPlayback() {
+        pool.update(videos: videos, currentID: currentID, isActive: isActive && isVisible)
+    }
+}
+
+/// เปิดฟีดเต็มจอจากตารางคลิป (โปรไฟล์ / ค้นหา)
+struct FeedLaunch: Identifiable {
+    let id = UUID()
+    let videos: [Video]
+    let startID: String
+}
+
+struct FeedCover: View {
+    let launch: FeedLaunch
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .topLeading) {
+                Color.black.ignoresSafeArea()
+                FeedView(
+                    videos: launch.videos,
+                    isActive: scenePhase == .active,
+                    startID: launch.startID,
+                    bottomInset: geo.safeAreaInsets.bottom,
+                    onOpenProfile: { _ in dismiss() }
+                )
+                .ignoresSafeArea()
+
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                        .frame(width: 44, height: 44)
+                        .shadow(color: Color.black.opacity(0.4), radius: 3)
+                }
+                .padding(.leading, 8)
+            }
+        }
+    }
+}

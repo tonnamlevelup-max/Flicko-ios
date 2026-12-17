@@ -1,0 +1,293 @@
+package com.flicko.app
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.flicko.app.create.CreateScreen
+import com.flicko.app.data.AppStore
+import com.flicko.app.data.LocalAppStore
+import com.flicko.app.data.Video
+import com.flicko.app.discover.DiscoverScreen
+import com.flicko.app.feed.FeedPager
+import com.flicko.app.feed.HomeScreen
+import com.flicko.app.inbox.InboxScreen
+import com.flicko.app.profile.EditProfileScreen
+import com.flicko.app.profile.ProfileScreen
+import com.flicko.app.profile.SettingsScreen
+import com.flicko.app.ui.FlickoColors
+import com.flicko.app.ui.blockTouchesBelow
+
+enum class AppTab { Home, Discover, Inbox, Profile }
+
+/** หน้าที่เปิดซ้อนเต็มจอ (ย้อนกลับด้วยปุ่ม back) */
+sealed interface Route {
+    data class UserProfile(val userId: String) : Route
+    data class Feed(val videos: List<Video>, val startIndex: Int) : Route
+    data object EditProfile : Route
+    data object Settings : Route
+    data object Create : Route
+}
+
+@Composable
+fun FlickoApp(store: AppStore = viewModel()) {
+    var tab by rememberSaveable { mutableStateOf(AppTab.Home) }
+    val stack = remember { mutableStateListOf<Route>() }
+    val tabStates = rememberSaveableStateHolder()
+
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val isResumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+
+    val push: (Route) -> Unit = { stack.add(it) }
+    val pop: () -> Unit = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+    val openFeed: (List<Video>, Int) -> Unit = { videos, index -> push(Route.Feed(videos, index)) }
+
+    BackHandler(enabled = stack.isNotEmpty()) { pop() }
+
+    CompositionLocalProvider(LocalAppStore provides store) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.weight(1f)) {
+                    tabStates.SaveableStateProvider(tab.name) {
+                        when (tab) {
+                            AppTab.Home -> HomeScreen(
+                                isActive = isResumed && stack.isEmpty(),
+                                onOpenProfile = { push(Route.UserProfile(it)) },
+                                onSearch = { tab = AppTab.Discover },
+                            )
+                            AppTab.Discover -> DiscoverScreen(
+                                onOpenProfile = { push(Route.UserProfile(it)) },
+                                onOpenFeed = openFeed,
+                            )
+                            AppTab.Inbox -> InboxScreen()
+                            AppTab.Profile -> ProfileScreen(
+                                userId = AppStore.ME_ID,
+                                onBack = null,
+                                onOpenFeed = openFeed,
+                                onEditProfile = { push(Route.EditProfile) },
+                                onSettings = { push(Route.Settings) },
+                            )
+                        }
+                    }
+                }
+                BottomBar(
+                    selected = tab,
+                    onSelect = { tab = it },
+                    onCreate = { push(Route.Create) },
+                )
+            }
+
+            // หน้าซ้อน: แสดงเฉพาะหน้าบนสุด และกันไม่ให้แตะทะลุลงไป
+            stack.lastOrNull()?.let { route ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                        .blockTouchesBelow(),
+                ) {
+                    RouteScreen(
+                        route = route,
+                        isResumed = isResumed,
+                        onBack = pop,
+                        push = push,
+                        openFeed = openFeed,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RouteScreen(
+    route: Route,
+    isResumed: Boolean,
+    onBack: () -> Unit,
+    push: (Route) -> Unit,
+    openFeed: (List<Video>, Int) -> Unit,
+) {
+    when (route) {
+        is Route.UserProfile -> ProfileScreen(
+            userId = route.userId,
+            onBack = onBack,
+            onOpenFeed = openFeed,
+            onEditProfile = { push(Route.EditProfile) },
+            onSettings = { push(Route.Settings) },
+        )
+        is Route.Feed -> FeedRouteScreen(route = route, isResumed = isResumed, onBack = onBack)
+        Route.EditProfile -> EditProfileScreen(onClose = onBack)
+        Route.Settings -> SettingsScreen(onClose = onBack)
+        Route.Create -> CreateScreen(onClose = onBack)
+    }
+}
+
+/** ฟีดเต็มจอที่เปิดจากตารางคลิป (โปรไฟล์ / ค้นหา) */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FeedRouteScreen(route: Route.Feed, isResumed: Boolean, onBack: () -> Unit) {
+    val pagerState = rememberPagerState(initialPage = route.startIndex, pageCount = { route.videos.size })
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Box(modifier = Modifier.fillMaxSize()) {
+        FeedPager(
+            videos = route.videos,
+            pagerState = pagerState,
+            isActive = isResumed,
+            bottomInset = bottomInset,
+            onOpenProfile = { onBack() },
+        )
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier
+                .statusBarsPadding()
+                .padding(4.dp),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.common_back),
+                tint = Color.White,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BottomBar(
+    selected: AppTab,
+    onSelect: (AppTab) -> Unit,
+    onCreate: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.Black)
+            .navigationBarsPadding(),
+    ) {
+        HorizontalDivider(color = FlickoColors.Divider, thickness = 0.5.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+        ) {
+            TabItem(AppTab.Home, selected, Icons.Filled.Home, Icons.Outlined.Home, stringResource(R.string.tab_home), onSelect, Modifier.weight(1f))
+            TabItem(AppTab.Discover, selected, Icons.Filled.Search, Icons.Outlined.Search, stringResource(R.string.tab_discover), onSelect, Modifier.weight(1f))
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
+                CreateButton(onCreate)
+            }
+            TabItem(AppTab.Inbox, selected, Icons.Filled.Inbox, Icons.Outlined.Inbox, stringResource(R.string.tab_inbox), onSelect, Modifier.weight(1f))
+            TabItem(AppTab.Profile, selected, Icons.Filled.Person, Icons.Outlined.Person, stringResource(R.string.tab_profile), onSelect, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun TabItem(
+    tab: AppTab,
+    selected: AppTab,
+    selectedIcon: ImageVector,
+    icon: ImageVector,
+    title: String,
+    onSelect: (AppTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isSelected = tab == selected
+    val color = if (isSelected) Color.White else Color.White.copy(alpha = 0.55f)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+        ) { onSelect(tab) },
+    ) {
+        Icon(
+            imageVector = if (isSelected) selectedIcon else icon,
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(25.dp),
+        )
+        Text(
+            text = title,
+            color = color,
+            fontSize = 10.sp,
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+        )
+    }
+}
+
+/** ปุ่ม + สร้างคลิป สไตล์ของ Flicko (ไล่สีแบรนด์) */
+@Composable
+private fun CreateButton(onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(width = 48.dp, height = 32.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(FlickoColors.BrandGradient)
+            .clickable(onClick = onClick),
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Add,
+            contentDescription = stringResource(R.string.create_title),
+            tint = Color.White,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}

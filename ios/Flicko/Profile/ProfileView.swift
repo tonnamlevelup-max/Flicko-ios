@@ -1,0 +1,339 @@
+import SwiftUI
+
+enum ProfileTab: Hashable {
+    case videos
+    case liked
+    case saved
+}
+
+/// หน้าโปรไฟล์ (ของฉัน และของคนอื่น)
+struct ProfileView: View {
+    let userID: String
+
+    @EnvironmentObject private var store: AppStore
+    @EnvironmentObject private var loc: Localizer
+
+    @State private var tab: ProfileTab = .videos
+    @State private var feedLaunch: FeedLaunch? = nil
+    @State private var showEdit: Bool = false
+    @State private var showSettings: Bool = false
+
+    private var isMe: Bool { userID == AppStore.meID }
+
+    private var profile: UserProfile? { store.user(userID) }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ProfileHeader(userID: userID)
+                    .padding(.top, 12)
+                actionRow
+                    .padding(.top, 16)
+                bioText
+                    .padding(.top, 14)
+                    .padding(.horizontal, 32)
+                tabBar
+                    .padding(.top, 18)
+                grid
+            }
+        }
+        .background(Color.black)
+        .navigationTitle(profile?.displayName ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if isMe {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showSettings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel(Text(loc.t("settings.title")))
+                }
+            }
+        }
+        .sheet(isPresented: $showEdit) {
+            EditProfileView()
+                .flickoEnvironment(store: store, localizer: loc)
+        }
+        .sheet(isPresented: $showSettings) {
+            SettingsView()
+                .flickoEnvironment(store: store, localizer: loc)
+        }
+        .fullScreenCover(item: $feedLaunch) { launch in
+            FeedCover(launch: launch)
+                .flickoEnvironment(store: store, localizer: loc)
+        }
+    }
+
+    // MARK: - Actions
+
+    @ViewBuilder
+    private var actionRow: some View {
+        if isMe {
+            HStack(spacing: 8) {
+                Button {
+                    showEdit = true
+                } label: {
+                    SecondaryButtonLabel(title: loc.t("profile.edit"))
+                }
+                .buttonStyle(.plain)
+                Button {
+                    showSettings = true
+                } label: {
+                    SecondaryButtonLabel(title: loc.t("settings.title"))
+                }
+                .buttonStyle(.plain)
+            }
+        } else {
+            HStack(spacing: 8) {
+                followButton
+                Button {
+                } label: {
+                    SecondaryButtonLabel(title: loc.t("profile.message"))
+                }
+                .buttonStyle(.plain)
+                .disabled(true)
+                .opacity(0.5)
+            }
+        }
+    }
+
+    private var followButton: some View {
+        let following: Bool = store.isFollowing(userID)
+        return Button {
+            withAnimation(.easeInOut(duration: 0.15)) {
+                store.toggleFollow(userID)
+            }
+        } label: {
+            Text(following ? loc.t("profile.followingState") : loc.t("profile.follow"))
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.white)
+                .frame(width: 150, height: 42)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(following ? Theme.surfaceRaised : Theme.brand)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var bioText: some View {
+        let bio: String = profile?.bio ?? ""
+        if bio.isEmpty {
+            Text(isMe ? loc.t("profile.noBioMe") : loc.t("profile.noBio"))
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.textTertiary)
+        } else {
+            Text(bio)
+                .font(.system(size: 14))
+                .foregroundStyle(Color.white)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    // MARK: - Tabs + grid
+
+    private var availableTabs: [ProfileTab] {
+        isMe ? [.videos, .liked, .saved] : [.videos]
+    }
+
+    private var tabBar: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(availableTabs, id: \.self) { item in
+                    tabButton(item)
+                }
+            }
+            Rectangle().fill(Theme.divider).frame(height: 0.5)
+        }
+    }
+
+    private func tabButton(_ item: ProfileTab) -> some View {
+        let selected: Bool = tab == item
+        return Button {
+            tab = item
+        } label: {
+            VStack(spacing: 8) {
+                Image(systemName: icon(for: item))
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(selected ? Color.white : Theme.textTertiary)
+                Rectangle()
+                    .fill(selected ? Color.white : Color.clear)
+                    .frame(width: 44, height: 2)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(title(for: item)))
+    }
+
+    private func icon(for item: ProfileTab) -> String {
+        switch item {
+        case .videos: return "square.grid.3x3.fill"
+        case .liked: return "heart"
+        case .saved: return "bookmark"
+        }
+    }
+
+    private func title(for item: ProfileTab) -> String {
+        switch item {
+        case .videos: return loc.t("profile.tab.videos")
+        case .liked: return loc.t("profile.tab.liked")
+        case .saved: return loc.t("profile.tab.saved")
+        }
+    }
+
+    private var gridVideos: [Video] {
+        switch tab {
+        case .videos: return store.videosOf(userID)
+        case .liked: return store.likedVideos
+        case .saved: return store.savedVideos
+        }
+    }
+
+    private var emptyText: String {
+        switch tab {
+        case .videos: return isMe ? loc.t("profile.empty.myVideos") : loc.t("profile.empty.userVideos")
+        case .liked: return loc.t("profile.empty.liked")
+        case .saved: return loc.t("profile.empty.saved")
+        }
+    }
+
+    @ViewBuilder
+    private var grid: some View {
+        let items: [Video] = gridVideos
+        if items.isEmpty {
+            VStack(spacing: 10) {
+                Image(systemName: tab == .videos ? "video.badge.plus" : icon(for: tab))
+                    .font(.system(size: 34))
+                    .foregroundStyle(Theme.textTertiary)
+                Text(emptyText)
+                    .font(.system(size: 15, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                if isMe && tab == .videos {
+                    Text(loc.t("profile.empty.myVideosBody"))
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .padding(.top, 56)
+            .padding(.horizontal, 32)
+        } else {
+            VideoGrid(videos: items) { video in
+                feedLaunch = FeedLaunch(videos: items, startID: video.id)
+            }
+            .padding(.top, 2)
+        }
+    }
+}
+
+struct ProfileHeader: View {
+    let userID: String
+
+    @EnvironmentObject private var store: AppStore
+    @EnvironmentObject private var loc: Localizer
+
+    var body: some View {
+        VStack(spacing: 10) {
+            AvatarView(user: store.user(userID), size: 96)
+            HStack(spacing: 4) {
+                Text("@" + (store.user(userID)?.username ?? ""))
+                    .font(.system(size: 17, weight: .semibold))
+                if store.user(userID)?.isVerified == true {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 14))
+                        .foregroundStyle(Theme.brandSecondary)
+                }
+            }
+            HStack(spacing: 0) {
+                stat(value: store.followingCount(userID), label: loc.t("profile.following"))
+                divider
+                stat(value: store.followerCount(userID), label: loc.t("profile.followers"))
+                divider
+                stat(value: store.totalLikes(userID), label: loc.t("profile.likes"))
+            }
+            .padding(.top, 6)
+        }
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(Theme.divider)
+            .frame(width: 0.5, height: 14)
+    }
+
+    private func stat(value: Int, label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(CountFormatter.compact(value))
+                .font(.system(size: 17, weight: .bold))
+            Text(label)
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+        }
+        .frame(minWidth: 90)
+    }
+}
+
+struct SecondaryButtonLabel: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 18)
+            .frame(height: 42)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Theme.surfaceRaised)
+            )
+    }
+}
+
+/// ตารางคลิป 3 คอลัมน์
+struct VideoGrid: View {
+    let videos: [Video]
+    let onSelect: (Video) -> Void
+
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
+    }
+
+    var body: some View {
+        LazyVGrid(columns: columns, spacing: 2) {
+            ForEach(videos) { video in
+                Button {
+                    onSelect(video)
+                } label: {
+                    VideoGridCell(video: video)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+struct VideoGridCell: View {
+    let video: Video
+
+    var body: some View {
+        FillImage(name: video.thumbnailName)
+            .aspectRatio(3.0 / 4.0, contentMode: .fit)
+            .overlay(alignment: .bottomLeading) {
+                HStack(spacing: 3) {
+                    Image(systemName: "play")
+                        .font(.system(size: 11, weight: .bold))
+                    Text(CountFormatter.compact(video.viewCount))
+                        .font(.system(size: 12, weight: .semibold))
+                }
+                .foregroundStyle(Color.white)
+                .shadow(color: Color.black.opacity(0.6), radius: 2)
+                .padding(6)
+            }
+    }
+}
