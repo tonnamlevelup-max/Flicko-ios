@@ -353,3 +353,6 @@ begin
     alter publication supabase_realtime add table public.group_messages;
   end if;
 end $$;
+
+-- ฟังก์ชัน trigger ไม่ต้องให้เรียกผ่าน API
+revoke all on function public.videos_before_insert() from public, anon, authenticated;
